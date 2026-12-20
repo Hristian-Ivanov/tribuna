@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<title>Стадион Георги Аспарухов 3D</title>
+<meta name="claude:search" content="Интерактивен 3D модел на стадион „Георги Аспарухов“ (Герена) в София. Върти се, приближава се и се мести с пръсти или мишка, показва гледката от избран сектор и ред, сменя ден и нощ със светещи прожектори и има информационно табло. Синьо-жълти седалки, зелен терен, осветителни мачти. Interactive 3D stadium model viewer, Levski Sofia ground.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;700&family=Sofia+Sans:wght@500;700&family=Sofia+Sans+Condensed:wght@800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
+<style>
+/* подредбата е като на Stadium Visualizer: 3D сцената вляво, панел вдясно, бутони над сцената */
+:root{--bg:#EEF1F5;--panel:#FFFFFF;--ink:#16202E;--muted:#5B6678;--line:#D6DCE5;--accent:#16338A;--accent-ink:#FFFFFF;--yel:#F5CC1F}
+@media (prefers-color-scheme:dark){:root{--bg:#0D121B;--panel:#161D2A;--ink:#EAF0F8;--muted:#9AA6B8;--line:#2A3446;--accent:#3D6BE0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Barlow Semi Condensed',system-ui,sans-serif;font-size:16px;overflow:hidden}
+#app{display:grid;grid-template-columns:1fr 390px;height:100%;transition:grid-template-columns .32s ease,grid-template-rows .32s ease}
+#view{position:relative;min-height:0;min-width:0;overflow:hidden;background:linear-gradient(#7FA9DD,#E6EEF8)}
+canvas{position:relative;display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:0}
+canvas:active{cursor:grabbing}
+#fx{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 58%,rgba(0,0,0,.22) 100%)}
+#msg{position:absolute;inset:0;display:grid;place-content:center;margin:0;padding:24px;text-align:center;pointer-events:none}
+#hint{position:absolute;left:14px;bottom:10px;margin:0;font-size:14px;color:var(--muted);pointer-events:none;max-width:70%}
+.night #hint{color:#9AA6B8}
+#back{position:absolute;top:12px;left:12px}
+#hud{position:absolute;top:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 150px)}
+#view:has(#back:not([hidden])) #hud{max-width:calc(100% - 250px)}
+#hud button,#hud select,#back{white-space:nowrap;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;width:auto;margin:0;font-weight:700}
+#hud button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#hud svg,#back svg{vertical-align:-3px;margin-right:5px}
+#panel{background:var(--panel);border-left:1px solid var(--line);padding:16px 16px 28px;overflow-y:auto;min-width:0;min-height:0}
+#app.pc{grid-template-columns:1fr 0px}
+#app.pc #panel{visibility:hidden;overflow:hidden;padding-left:0;padding-right:0;border-width:0;transition:visibility 0s .32s}
+#ptog{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:3;width:18px;height:76px;padding:0;margin:0;display:flex;align-items:center;justify-content:center;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-right:0;border-radius:9px 0 0 9px;box-shadow:-2px 0 6px rgba(0,0,0,.12);opacity:.92}
+#ptog:hover{opacity:1;width:22px}
+#ptog svg{transition:transform .32s ease}
+#app.pc #ptog svg{transform:rotate(180deg)}
+h1{font-size:27px;line-height:1.05;margin:0 0 4px}
+h2{font-size:19px;margin:0 0 2px}
+p{margin:0 0 8px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.note{font-size:13px;color:var(--muted);border-left:3px solid var(--accent);padding-left:8px;margin:8px 0 12px}
+.row{display:flex;justify-content:space-between;margin-top:12px;font-weight:700}
+.row output{font-weight:500;color:var(--muted)}
+.chk{display:flex;gap:8px;align-items:center;margin-top:8px}
+.chk input{width:17px;height:17px;margin:0;accent-color:var(--accent)}
+input[type=range],select{width:100%;margin:6px 0 4px;accent-color:var(--accent)}
+select{font:inherit;padding:8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#finder{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
+#finder h2{margin-bottom:6px}
+#legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.chip{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+.chip[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.chip i{width:11px;height:11px;border-radius:50%;display:inline-block}
+details{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+summary{cursor:pointer;font-weight:700}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+button{font:inherit;font-weight:700;background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.msg{min-height:1.2em}
+#tip{position:absolute;pointer-events:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:14px;white-space:nowrap;z-index:2}
+.two{display:flex;gap:12px;align-items:flex-end}.two>*{flex:1}
+#auto{width:100%;margin-top:6px}
+#sel,#order{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.map{margin-top:8px}
+.pit{text-align:center;font-size:11px;letter-spacing:.1em;background:#2E7F45;color:#fff;border-radius:4px;padding:2px;margin:0 0 6px 21px}
+.srow{display:flex;gap:2px;align-items:center;margin-bottom:2px}
+.srow b{width:18px;font-size:11px;color:var(--muted);text-align:right;margin-right:3px;flex:none}
+.ss{flex:1;display:flex;gap:2px;justify-content:center;min-width:0}
+.ss .seat{flex:0 0 var(--sw)}
+.seat{flex:1 1 0;min-width:0;height:18px;padding:0;border-radius:3px;font-size:var(--fs,8px);line-height:1;font-weight:500;border:1px solid var(--accent);background:transparent;color:var(--ink);cursor:pointer}
+.seat.taken{background:var(--line);border-color:var(--line);color:transparent;cursor:not-allowed}
+.seat.pick{background:#FFD84D;border-color:#B8860B;color:#16202E;font-weight:700}
+.seat.mine{background:#28D17C;border-color:#1B9A5A;color:#08301D;cursor:not-allowed}
+.mlg{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:4px 0 2px}
+.mlg span{display:flex;align-items:center;gap:4px}.mlg i.seat{display:inline-block;flex:none;width:12px;height:12px}
+.line{display:flex;gap:10px;align-items:center;margin:6px 0}
+.line span:first-child{flex:1}
+.line button{padding:2px 8px;font-size:13px;background:transparent;color:var(--muted);border:1px solid var(--line)}
+.tot{font-size:20px;font-weight:700;border-top:1px solid var(--line);padding-top:8px;margin-top:10px}
+@media (max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:52% 48%}#panel{border-left:0;border-top:1px solid var(--line)}#app.pc{grid-template-columns:1fr;grid-template-rows:100% 0%}#app.pc #panel{padding-top:0;padding-bottom:0}
+ #ptog{top:auto;bottom:0;left:50%;right:auto;transform:translateX(-50%);width:76px;height:18px;border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;box-shadow:0 -2px 6px rgba(0,0,0,.12)}#ptog:hover{width:76px;height:22px}#ptog svg{transform:rotate(90deg)}#app.pc #ptog svg{transform:rotate(-90deg)}
+ #hud,#view:has(#back:not([hidden])) #hud{max-width:calc(100% - 20px)}#view:has(#back:not([hidden])) #hud{top:52px}#hint{display:none}}
+</style>
+</head>
+<body>
+<main id="app">
+<div id="view">
+<canvas id="c" tabindex="0" aria-label="3D модел на стадиона. Стрелките въртят, плюс и минус приближават."></canvas>
+<div id="fx"></div>
+<p id="msg">Моделът се построява…</p>
+<div id="tip" hidden></div>
+<button id="back" type="button" hidden><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 4 7l5 5"/></svg>Назад към стадиона</button>
+<div id="hud">
+<button id="hsong" type="button" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11V2.5l7-1.5V9.5"/><circle cx="3.3" cy="11" r="1.8"/><circle cx="10.3" cy="9.5" r="1.8"/></svg>Песни на агитката</button>
+<select id="views" aria-label="Гледка"></select>
+<button id="fs" type="button" hidden><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5V1.5H5M9 1.5h3.5V5M12.5 9v3.5H9M5 12.5H1.5V9"/></svg>Цял екран</button>
+<button id="dn" type="button"></button>
+<select id="choreo" aria-label="Хореография"><option value="0">Хореография: изключена</option><option value="3">Хореография: Сектор А и Б</option><option value="2">Хореография: Сектор Б</option><option value="1">Хореография: Сектор А</option></select>
+</div>
+<p id="hint">Влачи за въртене, скрол или щипване за мащаб, десен бутон или Shift и влачене за местене.</p>
+<button id="ptog" type="button" aria-controls="panel" aria-expanded="true" aria-label="Скрий панела"><svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l6 6-6 6"/></svg></button>
+</div>
+<aside id="panel">
+<h1>Стадион „Георги Аспарухов“</h1>
+<p class="muted">Герена, София. Домът на Левски София.</p>
+<p class="muted">Терен 105 × 68 м · 4 сектора · осветление с 4 мачти</p>
+<p class="note">Само демо: няма истински билети и плащане. Неофициален фен проект с примерни цени и наличност.</p>
+<p class="small muted" id="shst" role="status" hidden></p>
+<section id="finder" aria-labelledby="fh">
+<h2 id="fh">Избери места вместо мен</h2>
+<div class="two"><label><span class="small muted">Билети</span><select id="aq"></select></label><label class="chk"><input type="checkbox" id="atog" checked><span>Едно до друго</span></label></div>
+<div class="row"><label for="max">Максимална цена за билет</label><output id="maxo" for="max"></output></div>
+<input type="range" id="max" step="1">
+<button id="auto" type="button">Избери най-добрите места</button>
+<p id="amsg" class="muted small msg" role="status"></p>
+</section>
+<h2 style="margin-top:16px">Или избери сектор</h2>
+<select id="secsel" aria-label="Сектор"><option value="">Избери сектор</option></select>
+<div id="legend"></div>
+<div id="sel"></div>
+<div id="order"></div>
+<details id="opts" open><summary>Изглед</summary>
+<label class="chk"><input type="checkbox" id="crowd"><span>Публика</span></label>
+<label class="chk"><input type="checkbox" id="jump"><span>Публиката скача</span></label>
+<label class="chk"><input type="checkbox" id="plr" checked><span>Играчи на терена</span></label>
+<label class="chk"><input type="checkbox" id="autol"><span>Денят и нощта се сменят сами</span></label>
+</details>
+<details id="songd"><summary>Песни на агитката</summary>
+<label class="small muted" for="songsel">Песен</label>
+<select id="songsel"></select>
+<div class="acts"><button id="song" type="button" aria-pressed="false">Пусни</button><button id="next" type="button" class="ghost">Следваща</button><button id="pick" type="button" class="ghost">Качи песни</button></div>
+<input id="songf" type="file" accept="audio/*" multiple hidden>
+<div class="row"><label for="songvol">Сила на звука</label></div>
+<input type="range" id="songvol" min="0" max="1" step="0.05" value="0.8">
+<p class="small muted msg" id="now" role="status"></p>
+</details>
+<details><summary>За модела</summary>
+<p class="small muted" style="margin-top:8px">Моделът е по снимки и карти, размерите са приблизителни. Цените, заетостта и резервациите са примерни, само за демонстрация. 3D макет на стадион „Георги Аспарухов“ (Герена) в София: главната трибуна, откритите трибуни, информационното табло, осветителните мачти и околността. Има избор на места по блокове, ден и нощ със светещи прожектори, гледка от избрано място, хореографии в Сектор А и Сектор Б и песни, под които публиката скача в такт.</p>
+</details>
+</aside>
+</main>
+<script>/* записите на агитката не са вградени: песните се зареждат от устройството с „Качи песни“ и остават само в този браузър */const AGITKA=[];</script>
+<script>// Геометрия на стадиона. Мерни единици: метри. X по дължината на терена, Y нагоре, главната трибуна е на -Z.
+function buildStadium(opt={}){
+  const groups=[],people=[],always=[],spots={А:[],Б:[],В:[],Г:[]};let g,board;
+  const grp=n=>{g={name:n,p:[],n:[],c:[],i:[]};groups.push(g)};
+  let sd=77;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+  const H=h=>[h>>16&255,h>>8&255,h&255];
+  const tint=(c,k)=>c.slice(0,3).map(v=>Math.max(0,Math.min(255,v*k))).concat(c[3]??255);
+  // alpha = вид материал: 255 обикновен, 220 бетон/асфалт, 200 трева, 150 прозорец, 100 прожектор
+  const M=(h,m)=>[...H(h),m??255];
+  const BLUE=M(0x1f3f9e),BLUE2=M(0x2a52b8),SKY=M(0x7fa9d8),YEL=M(0xf2c81e),WHITE=M(0xe9ebec),CONC=M(0xa9a59d,220),
+    TERR=M(0x8f867a,220),BEIGE=M(0xc3b6a0,220),DARK=M(0x2b2f36),GLASS=M(0x3c4a58,150),ROOF=M(0x7d8784),STEEL=M(0x9aa3aa),
+    GRASS=M(0x566a30,200),BANNER=M(0x2f66b4),TARP=M(0xe8e4de),ASPH=M(0x76756f,220);
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>a.map(v=>v*k);
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
+  const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  function poly(pts,c){const n=norm(cross(sub(pts[1],pts[0]),sub(pts[2],pts[0]))),b=g.p.length/3;
+    for(const q of pts){g.p.push(...q);g.n.push(...n);g.c.push(c[0],c[1],c[2],c[3]??255)}
+    for(let k=1;k<pts.length-1;k++)g.i.push(b,b+k,b+k+1)}
+  function polyS(pts,ns,c){const b=g.p.length/3;pts.forEach((q,k)=>{g.p.push(...q);g.n.push(...ns[k]);g.c.push(c[0],c[1],c[2],c[3]??255)});g.i.push(b,b+1,b+2)}
+  // хоризонтален/наклонен лист с нормала нагоре
+  function up(pts,c){const n=cross(sub(pts[1],pts[0]),sub(pts[2],pts[0]));poly(n[1]<0?[...pts].reverse():pts,c)}
+  function hexa(v,c,top,skipB){ // v: 4 долни + 4 горни
+    const f=[[4,7,6,5],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];if(!skipB)f.push([0,3,2,1]);
+    f.forEach((q,k)=>poly(q.map(j=>v[j]).reverse(),k==0&&top?top:c))}
+  function box(x,y,z,sx,sy,sz,c,r=0,top){const C=Math.cos(r),S=Math.sin(r),a=sx/2,b=sz/2;
+    const q=[[-a,-b],[a,-b],[a,b],[-a,b]].map(([u,w])=>[x+u*C+w*S,z-u*S+w*C]);
+    hexa([...q.map(p=>[p[0],y,p[1]]),...q.map(p=>[p[0],y+sy,p[1]])],c,top)}
+  function beam(a,b,w,c){const d=norm(sub(b,a));let u=Math.abs(d[1])>.9?[1,0,0]:[0,1,0];u=norm(cross(d,u));const v=cross(d,u);
+    const o=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([s,t])=>add(mul(u,s*w/2),mul(v,t*w/2)));
+    for(let k=0;k<4;k++){const m=(k+1)%4;poly([add(a,o[k]),add(a,o[m]),add(b,o[m]),add(b,o[k])],c)}}
+  // седалка: плот, облегалка отпред и отзад; f = посока към терена
+  function seat(x,y,z,f,c){const r=[f[1],-f[0]],w=.21,P=(s,h,d)=>[x+r[0]*s*w+f[0]*d,y+h,z+r[1]*s*w+f[1]*d];
+    c=tint(c,.9+rnd()*.18);
+    up([P(-1,.42,.36),P(1,.42,.36),P(1,.42,0),P(-1,.42,0)],c);
+    poly([P(-1,.42,0),P(1,.42,0),P(1,.82,-.08),P(-1,.82,-.08)],tint(c,.92))}
+  // щрихов шрифт: осеви линии на буквите в поле 0.8 x 1
+  const F={Б:'2 2 0 2 0 0 2 0 2 1.05 0 1.05',Ч:'0 2 0 1 2 1|2 2 2 0',П:'0 0 0 2 2 2 2 0',О:'0 0 0 2 2 2 2 0 0 0',Д:'.3 .3 .5 2 1.7 2 1.7 .3|-.2 .3 2.2 .3|-.1 .3 -.1 -.2|2.1 .3 2.1 -.2',К:'0 0 0 2|.1 1 2 2|.1 1 2 0',Р:'0 0 0 2 2 2 2 .9 0 .9',Е:'2 2 0 2 0 0 2 0|0 1 1.7 1',Я:'2 0 2 2 0 2 0 .9 2 .9|1.1 .9 0 0',И:'0 2 0 0 2 2 2 0',Й:'0 2 0 0 2 2 2 0|.6 2.6 1.4 2.6',Л:'-.1 0 .6 2 2 2 2 0',В:'0 0 0 2 1.7 2 1.7 1.05 0 1.05|1.7 1.05 2 .9 2 0 0 0',С:'2 2 0 2 0 0 2 0',А:'0 0 1 2 2 0|.4 .65 1.6 .65',Г:'0 0 0 2 2 2',Н:'0 0 0 2|2 0 2 2|0 1 2 1',U:'0 2 0 0 2 0 2 2',L:'0 2 0 0 2 0',T:'0 2 2 2|1 2 1 0',R:'0 0 0 2 2 2 2 .9 0 .9|.9 .9 2 0',A:'0 0 1 2 2 0|.4 .65 1.6 .65',S:'2 2 0 2 0 1 2 1 2 0 0 0',E:'2 2 0 2 0 0 2 0|0 1 1.7 1',V:'0 2 1 0 2 2',K:'0 0 0 2|.1 1 2 2|.1 1 2 0',I:'1 0 1 2',З:'0 2 2 2 2 0 0 0|.6 1 2 1',Х:'0 0 2 2|0 2 2 0',',':'.9 -.25 1.1 .2','1':'1 0 1 2|.4 1.7 1 2','9':'2 1 0 1 0 2 2 2 2 0 0 0','4':'0 2 0 .8 2 .8|1.5 2 1.5 0',Ф:'0 .5 0 1.6 2 1.6 2 .5 0 .5|1 0 1 2',Т:'0 2 2 2|1 2 1 0','!':'1 .75 1 2|1 -.05 1 .15','0':'0 0 0 2 2 2 2 0 0 0',':':'1 .5 1 .6|1 1.4 1 1.5'};
+  // центриран надпис: o = център, u = надясно, v = нагоре, h = височина на буквите
+  function text(s,o,u,v,h,c,sx=1){const adv=.98*h*sx,W=adv*s.length-.18*h*sx,th=.17*h;let x=-W/2;
+    for(const ch of s){if(F[ch])for(const ln of F[ch].split('|')){const q=ln.trim().split(/\s+/).map(Number),p=[];for(let k=0;k<q.length;k+=2)p.push([x+(.085+q[k]*.315)*h*sx,(-.415+q[k+1]*.415)*h]);
+        for(let k=0;k<p.length-1;k++){let[a,b]=[p[k],p[k+1]],d=[b[0]-a[0],b[1]-a[1]],l=Math.hypot(...d);d=[d[0]/l*th/2,d[1]/l*th/2];a=[a[0]-d[0],a[1]-d[1]];b=[b[0]+d[0],b[1]+d[1]];
+          let Q=[[a,1],[a,-1],[b,-1],[b,1]].map(([m,e])=>[m[0]-d[1]*e,m[1]+d[0]*e]);
+          if(Math.abs(d[0])>1e-6&&Math.abs(d[1])>1e-6){const cut=(i,s,l)=>{const R=[];Q.forEach((p,k)=>{const n=Q[(k+1)%Q.length],A=s*(l-p[i]),B=s*(l-n[i]);if(A>=0)R.push(p);if(A*B<0)R.push(p.map((w,j)=>w+(n[j]-w)*A/(A-B)))});Q=R};
+            cut(1,1,.5*h);cut(1,-1,-.5*h);if(ch!='Л'&&ch!='Д'){cut(0,1,x+.8*h*sx);cut(0,-1,x)}}
+          poly(Q.map(m=>add(o,add(mul(u,m[0]),mul(v,m[1])))),c)}}
+      x+=adv}}
+  const person=(x,y,z,c)=>people.push([x,y,z,0,...c.slice(0,3)]);
+  const fan=s=>{const r=rnd();if(s=='Б')return r<.6?tint(H(0x1d1f26),.6+rnd()*.8):r<.85?tint(BLUE,.5+rnd()*.7):r<.93?H(0xe3e5ea):H(0xc99a78);return r<.62?tint(BLUE,.45+rnd()*.7):r<.74?H(0xe8e8ea):r<.84?H(0xe9bd25):tint(H(0x3a3a44),.6+rnd())};
+
+  /* ---------- земя ---------- */
+  grp('Терен и писта');
+  up([[-58,.06,-38],[58,.06,-38],[58,.06,37.5],[-58,.06,37.5]],M(0x3d6c28,200));
+  for(let k=0;k<20;k+=2){const a=-52.5+k*5.25;up([[a,.08,-34],[a+5.25,.08,-34],[a+5.25,.08,34],[a,.08,34]],M(0x467a2e,200))}
+  const L=M(0xf4f6f2),ln=(x0,z0,x1,z1)=>{const w=.09;up([[Math.min(x0,x1)-w,.11,Math.min(z0,z1)-w],[Math.max(x0,x1)+w,.11,Math.min(z0,z1)-w],[Math.max(x0,x1)+w,.11,Math.max(z0,z1)+w],[Math.min(x0,x1)-w,.11,Math.max(z0,z1)+w]],L)};
+  ln(-52.5,-34,52.5,-34);ln(-52.5,34,52.5,34);ln(0,-34,0,34);
+  const arc=(x,z,r,a0,a1)=>{const n=Math.ceil(Math.abs(a1-a0)*14);for(let k=0;k<n;k++){const A=a0+(a1-a0)*k/n,B=a0+(a1-a0)*(k+1)/n,q=(t,R)=>[x+Math.cos(t)*R,.11,z+Math.sin(t)*R];up([q(A,r-.09),q(B,r-.09),q(B,r+.09),q(A,r+.09)],L)}};
+  arc(0,0,9.15,0,Math.PI*2);box(0,.08,0,.4,.04,.4,L);
+  for(const s of[-1,1]){const X=s*52.5;ln(X,-34,X,34);
+    for(const[d,h]of[[16.5,20.16],[5.5,9.16]]){ln(X-s*d,-h,X-s*d,h);ln(X,-h,X-s*d,-h);ln(X,h,X-s*d,h)}
+    box(X-s*11,.08,0,.35,.04,.35,L);const t=Math.acos(5.5/9.15),b=s>0?Math.PI:0;arc(X-s*11,0,9.15,b-t,b+t);
+    for(const z of[-34,34])arc(X,z,1,s>0?(z<0?Math.PI/2:Math.PI):(z<0?0:-Math.PI/2),s>0?(z<0?Math.PI:Math.PI*1.5):(z<0?Math.PI/2:0));
+    // врата с мрежа
+    const G=[X,.1,0],gw=3.66;for(const z of[-gw,gw]){beam([X,.1,z],[X,2.54,z],.14,WHITE);beam([X,2.54,z],[X+s*1.6,.1,z],.06,WHITE)}
+    beam([X,2.54,-gw],[X,2.54,gw],.14,WHITE);beam([X+s*1.6,.1,-gw],[X+s*1.6,.1,gw],.06,WHITE);
+    for(let k=1;k<15;k++){const z=-gw+k*gw/7.5;beam([X,2.54,z],[X+s*1.6,.1,z],.025,M(0xd5dade))}
+    for(let k=1;k<5;k++){const t=k/5;beam([X+s*1.6*t,2.54-2.44*t,-gw],[X+s*1.6*t,2.54-2.44*t,gw],.025,M(0xd5dade))}
+    // ниски пана зад вратите
+    if(s<0){box(-58.4,.05,0,.25,.9,14,tint(BLUE,.55));text('ЛЕВСКИ ЕВРОПЕЙСКИ',[-58.25,.5,0],[0,0,-1],[0,1,0],.6,YEL,1.45)}
+    for(const[a,b]of[[-37,-7],[7,37]])box(s*58.4,.05,(a+b)/2,.25,.9,b-a,tint(BLUE,.55));
+  }
+  // рекламни пана край терена (без марки)
+  for(const[a,b]of[[-56.5,-15],[14.5,56.5]]){const n=7,w=(b-a)/n;for(let k=0;k<n;k++){box(a+w*(k+.5),.05,38.2,w-.08,.95,.3,k%2?M(0x3a8fd0):M(0x2f7fc4));box(a+w*(k+.5),.35,38.03,w*.4,.3,.06,WHITE)}}
+
+  /* ---------- овал на трибуните ---------- */
+  const A=87,B=57.5,N=2.4,rad=Math.PI/180;
+  function rim(phi,d){const c=Math.cos(phi*rad),s=Math.sin(phi*rad),r=Math.pow(Math.pow(Math.abs(c)/A,N)+Math.pow(Math.abs(s)/B,N),-1/N),x=r*c,z=r*s;
+    const n=norm([Math.sign(x)*Math.pow(Math.abs(x)/A,N-1)/A,0,Math.sign(z)*Math.pow(Math.abs(z)/B,N-1)/B]);return[x+n[0]*d,z+n[2]*d,n[0],n[2]]}
+  const P=(phi,d,y)=>{const q=rim(phi,d);return[q[0],y,q[1]]};
+  const span=(a,b,d,step)=>{const n=Math.max(1,Math.ceil(Math.abs(b-a)/step));return Array.from({length:n+1},(_,k)=>a+(b-a)*k/n)};
+  // настилка на пистата
+  {const n=120;for(let k=0;k<n;k++){const a=k*360/n,b=(k+1)*360/n;up([[0,.02,0],P(a,.2,.02),P(b,.2,.02)],M(0xa39a8e,220))}}
+  for(const x of[-12,10]){box(x,.02,48,9,.15,1.9,CONC);box(x,.15,48.8,9,2,.12,BLUE2);box(x,2.1,48.1,9.2,.12,1.9,M(0x4a90cf));for(const e of[-4.5,4.5])box(x+e,.15,48.1,.1,2,1.8,GLASS);for(let k=0;k<12;k++)seat(x-4+k*.72,.2,48.5,[0,-1],BLUE2)}
+  for(const x of[-19.5,17.5])box(x,.02,48,3,2.2,2.2,WHITE);
+  for(const s of[-1,1]){const x=s*66.5,z=-35,r=s*-.72;box(x,2.5,z,17,.18,2.4,BLUE2,r);const C=Math.cos(r),S=Math.sin(r);for(const u of[-8,-3,3,8])box(x+u*C,0,z-u*S,.15,2.5,.15,STEEL);box(x,2.7,z,17,.08,.7,WHITE,r)}
+  box(74,.02,17,5,.7,4.5,M(0xc9bda5),.3);box(72,.02,12,2.4,.5,1.6,M(0x8a6f4d),.2);
+
+  grp('Открити трибуни');
+  const ROWS=22,D=1,Y0=1.5,RISE=.36,TOP=Y0+ROWS*RISE;
+  const band=r=>r<7?BLUE:r<14?YEL:(rnd()<.62?BLUE2:rnd()<.6?SKY:WHITE);
+  const mosaic=()=>rnd()<.55?SKY:rnd()<.6?M(0x4f86c4):WHITE,blueish=()=>BLUE2,yelmix=()=>rnd()<.55?YEL:BLUE2;
+  function terrace(a,b,r0,r1,conc,seats,crowd){const S=span(a,b,0,2.2);
+    for(let r=r0;r<r1;r++){const y=Y0+r*RISE,d=r*D;
+      for(let k=0;k<S.length-1;k++){const p=S[k],q=S[k+1];up([P(p,d,y),P(q,d,y),P(q,d+D,y),P(p,d+D,y)],conc);
+        poly([P(p,d+D,y),P(q,d+D,y),P(q,d+D,y+RISE),P(p,d+D,y+RISE)],tint(conc,.82));
+        if(!seats){poly([P(p,d+.62,y+.3),P(q,d+.62,y+.3),P(q,d+.62,y),P(p,d+.62,y)],tint(conc,.7));up([P(p,d+.62,y+.3),P(q,d+.62,y+.3),P(q,d+.95,y+.3),P(p,d+.95,y+.3)],tint(conc,1.12))}}
+      const sec=b<0?'Г':a<145?'В':'Б',row=(spots[sec][r]??=[]);let len=0;for(let k=0;k<S.length-1;k++)len+=Math.hypot(...sub(P(S[k],d+.5,0),P(S[k+1],d+.5,0)));
+      const cnt=Math.floor((len-.4)/.54);
+      for(let k=0;k<cnt;k++){const ph=a+(b-a)*(k+.7)/(cnt+.4),q=rim(ph,d+.62);row.push([q[0],y,q[1],-ph]);
+        if(seats)seat(q[0],y,q[1],[-q[2],-q[3]],seats(r));
+        if(sec!='Г'&&rnd()<(sec=='В'?.86:crowd))people.push([q[0]-q[2]*.1,y+(seats?.35:.3),q[1]-q[3]*.1,Math.atan2(-q[2],-q[3]),...fan(sec).slice(0,3)])}}}
+  function slab(a,b,r0,r1,c,lift=.5){const S=span(a,b,0,2.2),y=r=>Y0+r*RISE+lift;for(let k=0;k<S.length-1;k++)up([P(S[k],r0,y(r0)),P(S[k+1],r0,y(r0)),P(S[k+1],r1,y(r1)),P(S[k],r1,y(r1))],c);
+    for(const e of[a,b])poly([P(e,r0,y(r0)),P(e,r1,y(r1)),P(e,r1,y(r1)-lift-.3),P(e,r0,y(r0)-lift-.3)],tint(c,.7));
+    for(let k=0;k<S.length-1;k++)poly([P(S[k],r0,y(r0)),P(S[k+1],r0,y(r0)),P(S[k+1],r0,Y0+r0*RISE-.05),P(S[k],r0,Y0+r0*RISE-.05)],tint(c,.7))}
+  function aisle(ph){const w=.75,q0=rim(ph,0),q1=rim(ph,ROWS),t=[-q0[3],q0[2]];for(let r=0;r<ROWS*2;r++){const y=Y0+r*RISE/2+.1,a=rim(ph,r/2),b=rim(ph,r/2+.5),e=(q,s,h)=>[q[0]+t[0]*s*w,h,q[1]+t[1]*s*w];
+      up([e(a,-1,y),e(a,1,y),e(b,1,y),e(b,-1,y)],YEL);poly([e(b,-1,y),e(b,1,y),e(b,1,y+RISE/2),e(b,-1,y+RISE/2)],tint(YEL,.75))}}
+  // десен завой: от главната трибуна към монумента
+  terrace(-30,-22.6,0,ROWS,CONC,blueish,.85);terrace(-22.6,-7,0,ROWS,BEIGE,null,.8);
+  slab(-7,8.5,0,ROWS,M(0x6b8a3c,200),-.1);slab(-3.4,5.4,6,19,WHITE,.2);slab(-3,5,6.6,18.4,BLUE2,.27);{const q=rim(1,12.5),v=norm([q[2],RISE,q[3]]);text('ГЕРЕНА',[q[0],Y0+12.5*RISE+.45,q[1]],[-q[3],0,q[2]],v,1.9,WHITE)}
+  slab(9,20.5,0,ROWS,TARP,.4);slab(21,28.6,0,ROWS,M(0x7d7d50,200),-.2);
+  for(let k=0;k<5;k++){const q=rim(22.5+k*1.2,12);beam([q[0]-q[2]*7,3.4,q[1]-q[3]*7],[q[0]+q[2]*8,9.2,q[1]+q[3]*8],.25,DARK)}
+  // дълга страна срещу главната трибуна
+  slab(29.4,36.6,0,ROWS,M(0x6ea3d6),.4);slab(30.6,35.4,4,18,BANNER,.46);
+  terrace(36.6,53,0,ROWS,CONC,band,.02);terrace(53,71.6,0,ROWS,CONC,band,.02);
+  slab(72.2,84.5,0,13,BANNER,.5);slab(95.5,107.4,0,13,BANNER,.5);
+  terrace(71.6,90,14,ROWS,CONC,yelmix,.1);terrace(90,108,14,ROWS,CONC,yelmix,.85);
+  terrace(108,127,0,ROWS,CONC,band,.85);terrace(127,144,0,ROWS,CONC,band,.85);
+  slab(144.6,150.6,0,ROWS,BANNER,.4);
+  // далечен завой
+  terrace(150.6,158,0,ROWS,CONC,mosaic,.93);terrace(158,204,0,ROWS,TERR,null,.95);terrace(204,211,0,ROWS,CONC,mosaic,.93);
+  [-22.6,-7,36.6,53,71.6,108,127,144,158,173,189,204].forEach(aisle);
+  // тунел за играчите
+  {const S=[84.5,95.5];for(const e of S)poly([P(e,0,0),P(e,14,0),P(e,14,Y0+14*RISE),P(e,0,Y0+.4)],CONC);
+   up([P(84.5,0,.04),P(95.5,0,.04),P(95.5,14,.04),P(84.5,14,.04)],DARK);poly([P(84.5,14,0),P(95.5,14,0),P(95.5,14,Y0+14*RISE),P(84.5,14,Y0+14*RISE)],DARK);
+   const n=8,r=1.7,T=k=>{const a=Math.PI*k/n;return[Math.cos(a)*r,.4+Math.sin(a)*2.1]};
+   for(let j=0;j<13;j++){const z0=45+j*2,z1=z0+2,c=j==0?YEL:BLUE2;for(let k=0;k<n;k++){const a=T(k),b=T(k+1),cc=(k>=5&&k<=6)?YEL:c;poly([[a[0],a[1],z0],[b[0],b[1],z0],[b[0],b[1],z1],[a[0],a[1],z1]],cc)}}}
+  // надписът на настилката пред Сектор Б, чете се от трибуната
+  {const W=M(0xf6f7f5);text('ПОДКРЕПЯЙ',[-64,.07,0],[0,0,1],[1,0,0],4.3,W,.98);text('ЛЕВСКИ',[-71.4,.07,0],[0,0,1],[1,0,0],7,W,1.14);text('ДОКРАЙ!',[-79,.07,0],[0,0,1],[1,0,0],4.3,W,1.12)}
+  // предна стена, ограда, горна алея, насип
+  const run=(a,b,f)=>{const S=span(a,b,0,2.5);for(let k=0;k<S.length-1;k++)f(S[k],S[k+1])};
+  run(-30,84.5,wall);run(95.5,211,wall);
+  function wall(p,q){poly([P(p,0,0),P(q,0,0),P(q,0,Y0),P(p,0,Y0)],CONC);const y=Y0+.95;beam(P(p,-.05,y),P(q,-.05,y),.07,STEEL);beam(P(p,-.05,y-.4),P(q,-.05,y-.4),.05,STEEL);beam(P(p,-.05,Y0-.1),P(p,-.05,y),.06,STEEL)}
+  run(-30,211,(p,q)=>{up([P(p,ROWS,TOP),P(q,ROWS,TOP),P(q,ROWS+3,TOP),P(p,ROWS+3,TOP)],CONC);
+    const m=(p+q)/2;if(!(m>82&&m<98)){poly([P(p,ROWS+3,TOP-1),P(q,ROWS+3,TOP-1),P(q,ROWS+3,TOP+1.3),P(p,ROWS+3,TOP+1.3)],M(0xd2d0c8,220));poly([P(p,ROWS+3.25,TOP-1),P(q,ROWS+3.25,TOP-1),P(q,ROWS+3.25,TOP+1.3),P(p,ROWS+3.25,TOP+1.3)],M(0xc2c0b8,220));up([P(p,ROWS+3,TOP+1.3),P(q,ROWS+3,TOP+1.3),P(q,ROWS+3.25,TOP+1.3),P(p,ROWS+3.25,TOP+1.3)],WHITE)}
+    const e=15;up([P(p,ROWS+3.1,TOP),P(q,ROWS+3.1,TOP),P(q,ROWS+3+e*.5,TOP*.55),P(p,ROWS+3+e*.5,TOP*.55)],GRASS);up([P(p,ROWS+3+e*.5,TOP*.55),P(q,ROWS+3+e*.5,TOP*.55),P(q,ROWS+3+e,0),P(p,ROWS+3+e,0)],tint(GRASS,.92))});
+  for(const e of[-30,211]){const t=[];for(let r=0;r<=ROWS;r++)t.push(P(e,r,Y0+r*RISE));for(let r=0;r<ROWS;r++)poly([P(e,r,0),P(e,r+1,0),t[r+1],t[r]],CONC);poly([P(e,ROWS,0),P(e,ROWS+18,0),P(e,ROWS+3,TOP),P(e,ROWS,TOP)],GRASS)}
+
+  /* ---------- главна трибуна ---------- */
+  grp('Главна трибуна');
+  const MR=30,MD=.8,MY=2.2,MH=.52,Z0=-43.6,hw=r=>r<8?52+r:60;
+  const holes=[];for(const x of[15.8,31.3,47])for(const s of[-1,1])holes.push([s*x-1.9,s*x+1.9,20,25]);holes.push([-1.9,1.9,12,16],[-1.9,1.9,0,4]);
+  const boxes=[[-51,-36],[36,51],[-3.8,3.8]];
+  for(let r=0;r<MR;r++){const y=MY+r*MH,z=Z0-r*MD,w=hw(r),ev=[];
+    for(const h of holes)if(r>=h[2]&&r<h[3])ev.push([h[0],h[1],'h']);
+    if(r>=26)for(const b of boxes)ev.push([...b,'b']);
+    const ya=[];for(const s of[-1,1]){ya.push(s*5.2);if(r<20)ya.push(s*15.8,s*31.3,s*47);else if(r<25)for(const x of[15.8,31.3,47])ya.push(s*(x-2.55),s*(x+2.55));else ya.push(s*13.2,s*18.4);ya.push(s*(w-.65))}
+    for(const x of ya){if(r>=26&&boxes.some(b=>x>b[0]-.6&&x<b[1]+.6))continue;ev.push([x-.6,x+.6,'y'])}
+    ev.sort((a,b)=>a[0]-b[0]);let x=-w;const seg=[];for(const e of ev){if(e[0]>x+.01)seg.push([x,e[0],'s']);seg.push([Math.max(e[0],x),e[1],e[2]]);x=e[1]}if(x<w)seg.push([x,w,'s']);
+    for(const[a,b,k]of seg){if(k=='h')continue;const c=k=='y'?YEL:CONC,n=k=='y'?2:1;
+      for(let j=0;j<n;j++){const yy=y+j*MH/2,zz=z-j*MD/2;up([[a,yy,zz],[b,yy,zz],[b,yy,zz-MD/n],[a,yy,zz-MD/n]],c);poly([[a,yy,zz-MD/n],[b,yy,zz-MD/n],[b,yy+MH/n,zz-MD/n],[a,yy+MH/n,zz-MD/n]],tint(c,.78))}
+      if(k=='s'){const cnt=Math.floor((b-a)/.53),st=(b-a)/cnt;for(let q=0;q<cnt;q++){const sx=a+st*(q+.5);(spots.А[r]??=[]).push([sx,y,z-.5,-sx]);seat(sx,y,z-.58,[0,1],BLUE2);if(rnd()<.9)person(sx,y+.35,z-.48,fan())}}}
+  }
+  for(const[a,b,r0,r1]of holes){const y=MY+r0*MH-(r0?0:2),z0=Z0-r0*MD,z1=Z0-r1*MD,yt=MY+r1*MH;up([[a,y,z0],[b,y,z0],[b,y,z1],[a,y,z1]],CONC);
+    for(const x of[a,b]){poly([[x,y,z0],[x,y,z1],[x,yt+.9,z1],[x,MY+r0*MH+.9,z0]],M(0xb9b5a6,220))}poly([[a,y,z1],[b,y,z1],[b,yt+.9,z1],[a,yt+.9,z1]],M(0xb9b5a6,220));box((a+b)/2,y,z1+.06,2.4,2.2,.1,DARK)}
+  for(const[a,b]of boxes){const z=Z0-26*MD,y=MY+26*MH;box((a+b)/2,y-.1,z-1.7,b-a,.2,3.3,CONC);box((a+b)/2,y,z-1.9,b-a-.4,2.5,2.6,GLASS);box((a+b)/2,y+2.5,z-1.7,b-a,.2,3.4,WHITE);for(let x=a+.2;x<=b;x+=(b-a-.4)/6)box(x,y,z-.56,.1,2.5,.1,WHITE)}
+  const ZB=Z0-MR*MD,YT=MY+MR*MH,ZE=-81,HB=22;
+  // предна стена и скосени ъгли
+  poly([[-52,0,Z0],[52,0,Z0],[52,MY,Z0],[-52,MY,Z0]],M(0xc9cbc8,220));box(0,MY,Z0+.1,104,.9,.1,GLASS);
+  for(let r=0;r<8;r++)for(const s of[-1,1]){const z=Z0-r*MD,y=MY+r*MH;poly([[s*(52+r),0,z],[s*(52+r),0,z-MD],[s*(52+r),y,z-MD],[s*(52+r),y,z]],WHITE);poly([[s*(52+r),0,z-MD],[s*(53+r),0,z-MD],[s*(53+r),y+MH,z-MD],[s*(52+r),y+MH,z-MD]],WHITE)}
+  for(const s of[-1,1]){const X=s*60,z8=Z0-8*MD;
+    poly([[X,0,z8],[X,0,ZB],[X,YT+.9,ZB],[X,MY+8*MH+.9,z8]],WHITE);poly([[X-s*.2,0,z8],[X-s*.2,0,ZB],[X-s*.2,YT+.9,ZB],[X-s*.2,MY+8*MH+.9,z8]],WHITE);up([[X,YT+.9,ZB],[X-s*.2,YT+.9,ZB],[X-s*.2,MY+8*MH+.9,z8],[X,MY+8*MH+.9,z8]],YEL);
+    // отвори и решетки по страничната фасада
+    const o=s*60.08;const win=(z0,z1,y0,y1,c)=>poly([[o,y0,z0],[o,y0,z1],[o,y1,z1],[o,y1,z0]],c);
+    win(-52.5,-55,0,3.6,DARK);win(-56,-63,0,3.6,GLASS);win(-66.5,-73,s>0?6.5:0,s>0?10:3.6,DARK);
+    win(-58,-63.5,5.6,7,ROOF);for(let k=0;k<5;k++)win(-69,-75,11.5+k*2,12.6+k*2,ROOF);
+    box(s*60.2,5,-78.3,.5,15.5,4.6,M(0x1c2f66));box(s*60.5,13,-78.3,.1,6,3.8,BANNER)}
+  // сграда зад седалките
+  box(0,0,(ZB+ZE)/2,120,HB,ZB-ZE,WHITE);
+  box(0,YT+.1,ZB+.06,118,HB-YT-.4,.1,GLASS);for(let x=-57;x<=57;x+=6)box(x,YT,ZB+.15,.2,HB-YT,.2,WHITE);
+  for(let f=0;f<5;f++){box(0,2.2+f*4,ZE-.06,112,2,.1,GLASS);for(let x=-56;x<=56;x+=4)box(x,2.2+f*4,ZE-.12,.35,2,.12,WHITE)}
+  box(0,HB,(ZB+ZE)/2-.2,122,.5,ZB-ZE+2.6,M(0xb9c0be),0,ROOF);
+  for(const z of[ZB+.9,ZE-1.3])box(0,HB+.5,z,122,.55,.2,M(0xa9c0bb));for(const s of[-1,1])box(s*60.9,HB+.5,(ZB+ZE)/2-.2,.2,.55,ZB-ZE+2.6,M(0xa9c0bb));
+  for(const s of[-1,1]){up([[s*13,HB+.65,ZB-2],[s*46,HB+.65,ZB-2],[s*49.5,HB-.6,ZB+3],[s*13,HB-.6,ZB+3]],M(0xd9dcda));
+    box(s*57.5,HB+.5,-73,6,2.6,4,WHITE);box(s*49,HB+.5,-78.5,5,1.8,2.6,WHITE);box(s*8.5,HB+.5,-69.6,4,1.6,2.4,WHITE)}
+  box(0,HB+.5,-78.2,5,1.8,2.6,WHITE);
+  for(let k=0;k<34;k++){const x=-52+rnd()*104;box(x,HB+.5,-72-rnd()*5.5,1+rnd()*1.6,.5+rnd()*.7,.8+rnd()*.5,rnd()<.6?M(0xc4cac9):M(0x5d6664))}
+  // рампа към външната улица
+  {const pts=[[60,6.4],[78,6.2],[95,4.6],[112,2.2],[128,.1]];for(let k=0;k<4;k++){const[a,ya]=pts[k],[b,yb]=pts[k+1],z=-70,w=3.6;hexa([[a,ya-.7,z-w],[b,yb-.7,z-w],[b,yb-.7,z+w],[a,ya-.7,z+w],[a,ya,z-w],[b,yb,z-w],[b,yb,z+w],[a,ya,z+w]],CONC,ASPH);
+    for(const s of[-1,1])hexa([[a,ya,z+s*w-.15],[b,yb,z+s*w-.15],[b,yb,z+s*w+.15],[a,ya,z+s*w+.15],[a,ya+1.1,z+s*w-.15],[b,yb+1.1,z+s*w-.15],[b,yb+1.1,z+s*w+.15],[a,ya+1.1,z+s*w+.15]],M(0xc0beb6,220));
+    if(k<3)for(const s of[-1,1])box(b,0,z+s*2.4,.9,yb-.6,.9,CONC)}}
+
+  /* ---------- мачти ---------- */
+  grp('Осветителни мачти');
+  const heads=[];
+  for(const[x,z]of[[-86,-84],[86,-86],[-87,88],[88,90]]){const h=45,d=norm([-x,0,-z]),r=[d[2],0,-d[0]];
+    const W=t=>3*(1-t)+.95*t,cr=(t,k)=>{const w=W(t),a=[[-1,-1],[1,-1],[1,1],[-1,1]][k%4];return[x+(r[0]*a[0]+d[0]*a[1])*w,t*h,z+(r[2]*a[0]+d[2]*a[1])*w]};
+    const n=11;for(let k=0;k<4;k++){beam(cr(0,k),cr(1,k),.42,STEEL);box(...cr(0,k).map((v,i)=>i==1?0:v),1.5,.6,1.5,CONC);for(let j=0;j<n;j++){const a=1-Math.pow(1-j/n,1.25),b=1-Math.pow(1-(j+1)/n,1.25);beam(cr(a,k),cr(b,k+1),.2,STEEL);beam(cr(a,k+1),cr(b,k),.2,STEEL);beam(cr(b,k),cr(b,k+1),.2,STEEL)}}
+    const Q=(u,v,f)=>[x+r[0]*u+d[0]*(f-v*.18),h+v,z+r[2]*u+d[2]*(f-v*.18)];
+    for(let j=0;j<7;j++)beam(Q(-5,j*1.35,.9),Q(5,j*1.35,.9),.18,STEEL);for(const u of[-5,-1.7,1.7,5])beam(Q(u,-.6,.8),Q(u,8.6,.8),.22,STEEL);
+    for(let j=0;j<7;j++)for(let k=0;k<9;k++){const u=-4.6+k*1.15,v=j*1.35;poly([Q(u-.42,v-.45,1.35),Q(u+.42,v-.45,1.35),Q(u+.42,v+.45,1.15),Q(u-.42,v+.45,1.15)],M(0xf4f7fb,100));poly([Q(u-.42,v-.45,1.3),Q(u+.42,v-.45,1.3),Q(u+.25,v,.95),Q(u-.25,v,.95)],DARK)}
+    heads.push([x+d[0]*1.4,h+4,z+d[2]*1.4])}
+
+  /* ---------- околни обекти ---------- */
+  grp('Монумент и сгради');
+  // информационно табло по снимката: синя кутия с дебела рамка около екрана, а зад нея голямо бяло „Л“, което се издига над кутията
+  {const X=rim(0,ROWS+5.2)[0],y=TOP,th=2,LW=M(0xeceeef,220),pl=pts=>{const f=pts.map(([z,h])=>[X+1.5+th/2,y+h,z]),b=pts.map(([z,h])=>[X+1.5-th/2,y+h,z]);poly(f,LW);poly([...b].reverse(),LW);for(let k=0;k<pts.length;k++){const m=(k+1)%pts.length;poly([f[k],b[k],b[m],f[m]],tint(LW,.8))}};
+   pl([[-9.8,-1],[-6.3,-1],[-1.1,19.2],[-4.7,19.2]]);pl([[9.8,-1],[6.3,-1],[1.1,19.2],[4.7,19.2]]);pl([[-6,19.1],[4.7,19.1],[4.7,21.4],[-6,21.4]]);
+   box(X-.9,y+1.9,0,2.6,12.6,13.8,M(0x2f6cc4),0,M(0xc9d2dc));box(X-2.25,y+3.35,0,.14,9.7,11,DARK);box(X-2.23,y+3.05,0,.1,10.3,11.6,M(0x6fa3e0));
+   for(const z of[-5.6,5.6]){box(X,y-1,z,1,3,1,STEEL);box(X,0,z,3.5,y-.8,3.5,CONC)}for(const z of[-8.1,8.1])box(X+1.5,0,z,3,y-.8,3.4,CONC);
+   box(X+.3,y-.9,0,6.6,.5,21,CONC);for(const z of[-10.4,10.4])beam([X-2.8,y+.6,z],[X+2.8,y+.6,z],.08,STEEL);
+   const x=X-2.36;board=[[x,y+3.5,-5.35],[x,y+3.5,5.35],[x,y+12.9,5.35],[x,y+12.9,-5.35]];
+   if(opt.staticBoard){poly(board,M(0x060b18));const A=M(0xffe04a),B=M(0xffffff),V=M(0x3fe06a);text('0',[x-.05,y+11.2,-4.1],[0,0,1],[0,1,0],1.7,A);text('0',[x-.05,y+11.2,4.1],[0,0,1],[0,1,0],1.7,A);text('19:14',[x-.05,y+11.1,0],[0,0,1],[0,1,0],1.25,V);text('ГЕРЕНА',[x-.05,y+8.9,0],[0,0,1],[0,1,0],1.1,B);poly([[x-.04,y+4.1,-5.2],[x-.04,y+4.1,5.2],[x-.04,y+7.9,5.2],[x-.04,y+7.9,-5.2]],M(0x2f7fc4))}}
+  // телевизионна кабина и зала зад дългата страна
+  box(0,TOP,82,27,3,4.5,WHITE);box(0,TOP+.8,79.7,25,1.6,.1,GLASS);box(0,TOP+3,81.6,28,.3,6,M(0xc6ccd0));for(let x=-13;x<=13;x+=6.5)beam([x,TOP+3,79],[x,TOP+5,82],.15,WHITE);box(0,TOP+4.6,82,27,.15,2.4,WHITE);
+  hexa([[-17,0,85],[17,0,85],[17,0,122],[-17,0,122],[-17,13,85],[17,13,85],[17,10.5,122],[-17,10.5,122]],M(0xb9b4aa),M(0x8b8a84));
+  poly([[17.1,0,85.5],[17.1,0,121.5],[17.1,10,121.5],[17.1,12.4,85.5]],M(0xc8452f));box(17.2,0,104,.2,4.2,6,DARK);for(let k=0;k<5;k++)box(-17.1,3+0,90+k*6.5,.2,4,4,GLASS);box(0,0,122.1,20,4,.2,GLASS);
+
+
+  grp('Околност');
+  {const n=64,R=420;for(let k=0;k<n;k++){const a=k/n*2*Math.PI,b=(k+1)/n*2*Math.PI;up([[0,-.12,0],[Math.cos(a)*R,-.12,Math.sin(a)*R],[Math.cos(b)*R,-.12,Math.sin(b)*R]],M(0x66743f,200))}}
+  const plate=(x0,x1,z0,z1,c,y=0)=>up([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]],c);
+  plate(-75,100,-95,-40,ASPH,-.05);
+  plate(-70,45,88,150,ASPH,-.05);plate(110,158,-76,-64,ASPH,-.02);
+  // оградите между Сектор А и Б и между Сектор А и Г
+  {const FC=M(0x4d5963);
+   const fence=(a,b,h)=>{const L=Math.hypot(b[0]-a[0],b[2]-a[2]),at=t=>lerp(a,b,t),np=Math.max(1,Math.round(L/2.5)),nb=Math.round(L/.16);
+     for(let k=0;k<=np;k++){const p=at(k/np);beam([p[0],p[1]-.3,p[2]],[p[0],p[1]+h+.1,p[2]],.09,FC)}
+     for(const y of[.08,h*.5,h])beam([a[0],a[1]+y,a[2]],[b[0],b[1]+y,b[2]],.06,FC);
+     for(let k=1;k<nb;k++){const p=at(k/nb);beam([p[0],p[1]+.08,p[2]],[p[0],p[1]+h,p[2]],.025,FC)}
+     for(let k=0;k<nb;k+=2){const p=at(k/nb);beam([p[0],p[1]+h,p[2]],[p[0],p[1]+h+.18,p[2]],.02,FC)}};
+   for(const[ph,s]of[[-30,1],[211,-1]]){
+     const t=[];for(let r=0;r<=ROWS+3;r+=1)t.push(P(ph,Math.min(r,ROWS+3),r>ROWS?TOP:Y0+r*RISE));
+     for(let k=0;k<t.length-1;k++)fence(t[k],t[k+1],3);
+     const f0=P(ph,-.3,0);fence(f0,[s*57.5,0,Z0+.6],2.6);
+     const top=P(ph,ROWS+3,TOP);fence([top[0],TOP,top[2]],[s*60.3,TOP,ZB+.4],2.2)}}
+  // паркинг с коли
+  const cars=[0xe8eaec,0x1d2025,0x8d9398,0x2c3e66,0x8c2023,0xc9ccd0,0x4a4f55];
+  const car=(x,z,r)=>{const c=M(cars[rnd()*cars.length|0]);box(x,.3,z,4.3,.75,1.8,c,r);box(x,1.05,z,2.3,.6,1.6,GLASS,r);box(x,1.6,z,2.1,.06,1.55,c,r)};
+
+  const later=[];
+  // площадът пред главния вход, зелената ивица с дървета и лампи, бордюри
+  plate(-75,100,-92.5,-81.2,M(0xb9b3a8,220),-.02);for(let x=-74;x<100;x+=3)plate(x,x+.08,-92.5,-81.2,M(0x9d978c,220),-.01);
+  for(let x=-70;x<96;x+=5.5){box(x,0,-92.3,.22,.9,.22,M(0x3b4148));}
+
+
+
+  for(const[x,z]of[[-62,-87],[-20,-87],[30,-87],[74,-87]]){box(x,0,z,3,2.6,2.2,M(0x2a52b8));box(x,2.6,z,3.4,.2,2.6,WHITE);box(x,1,z+1.12,1.8,.9,.05,GLASS)}
+  for(let x=-60;x<90;x+=10){box(x,.4,-84.5,1.8,.08,.5,M(0x8a6f4d));for(const e of[-.8,.8])box(x+e,0,-84.5,.12,.4,.4,CONC)}
+  for(const x of[-58,-48,-32])for(let z=100;z<146;z+=2.9)if(rnd()<.8)car(x,z,0);
+  // тренировъчен терен
+  // по Google Maps: бул. „Владимир Вазов“ с Перловската река зад таблото, игрищата, школата, църквата и парк „Герена“
+  {const O=[140,-35],d=norm([.28,0,.95]),nv=[d[2],-d[0]],at=(s,w)=>[O[0]+d[0]*s+nv[0]*w,O[1]+d[2]*s+nv[1]*w];
+   const strip=(w0,w1,c,y,s0=-420,s1=420)=>{const a=at(s0,w0),b=at(s1,w0),e=at(s1,w1),f=at(s0,w1);up([[a[0],y,a[1]],[b[0],y,b[1]],[e[0],y,e[1]],[f[0],y,f[1]]],c)};
+   strip(-14,-12,M(0xb3ada2,220),-.02);strip(-12,-1,M(0x55575a,220),-.03);strip(-1,1.5,M(0x7f8f55,200),-.02);strip(1.5,7,M(0x6b7a55,200),-.6);strip(7,15,M(0x2f4a4f,150),-1.4);strip(15,20.5,M(0x6b7a55,200),-.6);
+   strip(20.5,23,M(0x7f8f55,200),-.02);strip(23,34,M(0x55575a,220),-.03);strip(34,36,M(0xb3ada2,220),-.02);
+   for(let s=-410;s<410;s+=9)for(const w of[-6.5,28.5]){const a=at(s,w-.1),b=at(s+4.5,w-.1),e=at(s+4.5,w+.1),f=at(s,w+.1);up([[a[0],0,a[1]],[b[0],0,b[1]],[e[0],0,e[1]],[f[0],0,f[1]]],WHITE)}
+   for(let k=0;k<40;k++){const s=-400+k*20+rnd()*8,w=k%2?(rnd()<.5?-9:-4):(rnd()<.5?25.5:31),p=at(s,w);car(p[0],p[1],Math.atan2(d[0],d[2])+Math.PI/2)}
+   for(let s=-400;s<400;s+=30)for(const w of[-13,35]){const p=at(s,w);beam([p[0],0,p[1]],[p[0],9,p[1]],.18,M(0x3b4148));box(p[0],8.8,p[1],.6,.25,.6,M(0xf4f7fb,100))}
+   for(let s=-400;s<400;s+=14){const p=at(s+rnd()*6,2.8+rnd()*1.5),q=at(s+7+rnd()*6,17+rnd()*2);later.push(()=>{tree(p[0],p[1],0,3+rnd()*2,false);tree(q[0],q[1],0,3+rnd()*2,false)})}}
+  const pitch=(cx,cz,L,W,c)=>{plate(cx-L/2-4,cx+L/2+4,cz-W/2-4,cz+W/2+4,M(0x4f6e30,200),.0);for(let k=0;k<10;k++)plate(cx-L/2+k*L/10,cx-L/2+(k+.5)*L/10,cz-W/2,cz+W/2,c,.01);
+    for(const x of[cx-L/2,cx,cx+L/2])plate(x-.12,x+.12,cz-W/2,cz+W/2,WHITE,.03);for(const z of[cz-W/2,cz+W/2])plate(cx-L/2,cx+L/2,z-.12,z+.12,WHITE,.03);
+    for(const s of[-1,1]){const X=cx+s*L/2;for(const z of[cz-20,cz+20])plate(Math.min(X,X-s*16.5)-.1,Math.max(X,X-s*16.5)+.1,z-.12,z+.12,WHITE,.03);plate(X-s*16.5-.12,X-s*16.5+.12,cz-20,cz+20,WHITE,.03);
+      for(const z of[cz-3.66,cz+3.66])beam([X,0,z],[X,2.44,z],.12,WHITE);beam([X,2.44,cz-3.66],[X,2.44,cz+3.66],.12,WHITE)}
+    for(const s of[-1,1]){beam([cx-L/2-4,0,cz+s*(W/2+4)],[cx+L/2+4,0,cz+s*(W/2+4)],.05,STEEL);for(let x=cx-L/2-4;x<=cx+L/2+4;x+=6)beam([x,0,cz+s*(W/2+4)],[x,4,cz+s*(W/2+4)],.08,M(0x4d5963))}};
+  // игрищата са отместени така, че оградите им да не стигат до булеварда и насипа
+  pitch(106,130,100,64,M(0x5f9a35,200));pitch(60,205,100,64,M(0x5a9232,200));pitch(-132,100,90,58,M(0x3f7a3c,200));
+  box(-174,0,54,32,9,14,M(0xd9dbd8),0,M(0x6a6f72));box(-174,1,46.9,28,6,.2,GLASS);
+  // църквата „Св. Георги Победоносец“
+  {const x=-112,z=-92;box(x,0,z,9,8,15,M(0xf1ede4),0,M(0x9a4b33));box(x,8,z,9.4,.4,15.4,M(0x9a4b33));box(x,0,z-9,5,15,5,M(0xf1ede4));box(x,15,z-9,5.6,.4,5.6,M(0x9a4b33));
+   later.push(()=>{for(const f of ico.o)poly(f.map(p=>[x+p[0]*2.6,15.4+Math.max(p[1],0)*3.2,z-9+p[2]*2.6]),M(0xc7a64a))});beam([x,18.5,z-9],[x,21,z-9],.15,M(0xc7a64a));beam([x-.7,20.2,z-9],[x+.7,20.2,z-9],.12,M(0xc7a64a))}
+  // зад Сектор А: права улица с паркирани коли до булеварда, вляво парк с квадратни алеи, вдясно залите
+  {const X=8,Z0a=-95,Z1a=-252,G=M(0x55575a,220),SW=M(0xb3ada2,220);
+   plate(X-6,X+6,Z1a-4,Z0a,G,-.03);plate(X-12,X-6,Z1a,Z0a,M(0x5f6164,220),-.025);plate(X+6,X+12,Z1a,Z0a,M(0x5f6164,220),-.025);plate(X-15,X-12,Z1a,Z0a,SW,.0);plate(X+12,X+15,Z1a,Z0a,SW,.0);
+   for(const x of[X-12,X+12,X-6,X+6])box(x,-.05,(Z0a+Z1a)/2,.18,.18,Z0a-Z1a,CONC);for(let z=Z0a-2;z>Z1a;z-=8)plate(X-.1,X+.1,z-4,z,WHITE,-.02);
+   for(const s of[-1,1])for(let z=Z0a-5;z>Z1a+4;z-=5.4){plate(X+s*9-2.9,X+s*9+2.9,z-2.75,z-2.65,WHITE,-.02);if(rnd()<.86)car(X+s*9,z,Math.PI/2+(rnd()-.5)*.05)}
+   for(let k=0;k<5;k++)car(X+(k%2?3:-3),Z0a-20-k*33-rnd()*8,Math.PI/2);
+   for(const s of[-1,1])for(let z=Z0a-10;z>Z1a;z-=26){const x=X+s*13.6;beam([x,0,z],[x,8,z],.16,M(0x3b4148));beam([x,8,z],[x-s*1,8.1,z],.1,M(0x3b4148));box(x-s*1.2,7.8,z,1,.22,.5,M(0xf4f7fb,100))}
+   // булевардът отгоре на снимката
+   plate(-420,420,-288,-256,G,-.03);plate(-420,420,-273,-271,M(0x7f8f55,200),-.02);plate(-420,420,-291,-288,SW,-.01);plate(-420,420,-256,-253,SW,-.01);
+   for(const z of[-264,-280])for(let x=-416;x<416;x+=9)plate(x,x+4.5,z-.1,z+.1,WHITE,-.02);
+   for(let k=0;k<34;k++){const s=k%2,x=-400+k*24+rnd()*10;if(x>-20&&x<36)continue;car(x,s?-259.5-(k%4<2?0:5):-276.5-(k%4<2?0:5),0)}
+   for(let x=-410;x<410;x+=32)for(const z of[-254.5,-289.5]){if(z>-260&&x>-14&&x<30)continue;beam([x,0,z],[x,9,z],.18,M(0x3b4148));box(x,8.8,z,.6,.25,.6,M(0xf4f7fb,100))}
+   // мост на линията вдясно
+   box(112,6,-272,12,1.2,46,CONC);for(const z of[-288,-256])box(112,0,z,10,6,1.5,CONC);
+   // входът с надписа над улицата
+   {const c=M(0x3d4045);for(const x of[X-14,X+14]){box(x,0,-250,1.3,5.2,1.3,c);box(x,0,-250,1.7,.5,1.7,CONC)}box(X,5.2,-250,29.4,1.6,1.1,c);box(X,6.8,-250,29.8,.12,1.3,M(0x2a2c30))}
+   // паркът вляво: квадратни градинки с алеи и дървета
+   plate(-110,X-15,Z1a,Z0a,M(0x5a7636,200),.005);const P0=M(0xc9bda5,220);
+   for(const x of[-108,-82,-56,-30,X-17])plate(x-1.3,x+1.3,Z1a,Z0a,P0,.02);for(let z=Z0a-2;z>=Z1a;z-=31)plate(-110,X-15,z-1.3,z+1.3,P0,.02);
+   for(let a=-108;a<X-20;a+=26)for(let z=Z0a-2;z>Z1a+5;z-=31)for(let k=0;k<5;k++){const tx=a+4+rnd()*18,tz=z-4-rnd()*23,ts=3+rnd()*2.6;later.push(()=>tree(tx,tz,0,ts,false))}
+   for(let z=Z0a-8;z>Z1a;z-=12)for(const x of[X-16.5,X+16.5]){const tz=z+rnd()*3,ts=2.4+rnd();if(x<0||rnd()<.4)later.push(()=>tree(x,tz,0,ts,false))}
+   // вдясно: залата с плосък сив покрив, сградата с червен покрив и по-ниската с ръждив
+   box(64,0,-160,52,13,42,M(0xd5d6d3),0,M(0x8e9396));box(64,13,-160,52,.6,42,M(0x7e8386));box(X+15.2+.6,1.5,-160,.2,5,36,GLASS);
+   box(58,0,-112,40,9,24,M(0xd4cfc6),0,M(0xa8432e));box(58,9,-112,40,1.4,24,M(0xa8432e));box(X+15.2+1,1.5,-112,.2,4,20,GLASS);
+   box(60,0,-214,46,7,26,M(0xc9c3b8),0,M(0x8a5a3c));box(60,7,-214,46,1,26,M(0x8a5a3c));
+   plate(X+15,110,-245,-95,ASPH,-.04);for(let k=0;k<14;k++)car(95+rnd()*10,-120-k*7,0)}
+
+  // алеите на парк „Герена“
+  for(const[a,b]of[[[-118,-60],[-230,-140]],[[-120,20],[-235,-20]],[[-150,-120],[-170,40]],[[-200,-130],[-125,-10]]]){const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),n=[-dz/l*1.6,dx/l*1.6];up([[a[0]+n[0],.02,a[1]+n[1]],[b[0]+n[0],.02,b[1]+n[1]],[b[0]-n[0],.02,b[1]-n[1]],[a[0]-n[0],.02,a[1]-n[1]]],M(0xc9bda5,220))}
+  // дървета
+  const ico=(()=>{const t=1.618,v=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]].map(norm),f=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];const o=[];for(const q of f){const[a,b,c]=q.map(k=>v[k]),m=(p,q)=>norm(add(p,q)),d=m(a,b),e=m(b,c),h=m(c,a);o.push([a,d,h],[d,b,e],[h,e,c],[d,e,h])}return{o,f:f.map(q=>q.map(k=>v[k]))}})();
+  const greens=[0x4d6b2a,0x5b7a30,0x3f5d28,0x6d8236,0x58702c,0x8a8438,0xa07a34];
+  function tree(x,z,y,s,far){const c=M(greens[Math.min(6,(rnd()*(rnd()<.25?7:5))|0)],200),h=s*(.8+rnd()*.5);if(!far)beam([x,y-.5,z],[x,y+h*.7,z],.4,M(0x5a4a38));
+    const lump=(X,Y,Z,r)=>{const a=rnd()*9,w=p=>{const k=r*(1+.16*Math.sin(p[0]*5+a)*Math.cos(p[2]*4+a));return[X+p[0]*k,Y+p[1]*k*1.05,Z+p[2]*k]};const cc=tint(c,.92+rnd()*.14);for(const f of(far?ico.f:ico.o)){let P=f.map(w);const fn=cross(sub(P[1],P[0]),sub(P[2],P[0]));if(dot3(fn,f[0])<0)P=[P[0],P[2],P[1]];const ns=(fn&&dot3(fn,f[0])<0?[f[0],f[2],f[1]]:f).map(p=>norm([p[0],p[1]*1.15+.25,p[2]]));polyS(P,ns,tint(cc,.95+rnd()*.08))}};
+    lump(x,y+h*(far?.75:1),z,s*(far?.78:.62));if(!far){lump(x+s*.4,y+h*.8,z+s*.2,s*.42);lump(x-s*.35,y+h*.75,z-s*.25,s*.45)}}
+  later.forEach(f=>f());
+  const tower=(x,z)=>Math.abs(Math.abs(x)-87)<6&&Math.abs(Math.abs(z)-87)<6;
+  for(let k=0;k<260;k++){const ph=-28+rnd()*237,d=ROWS+7+rnd()*22,q=rim(ph,d);if((ph>66&&ph<112)||(Math.abs(ph)<9&&d<ROWS+14&&rnd()<.8)||tower(q[0],q[1])||q[0]>154||(q[0]>48&&q[0]<164&&q[1]>90&&q[1]<170)||(q[1]<-60&&q[0]>50))continue;tree(q[0],q[1],Math.max(0,TOP*(1-(d-ROWS-3)/15)),3+rnd()*3.4)}
+  for(let k=0;k<1500;k++){const a=rnd()*6.283,R=135+Math.sqrt(rnd())*235,x=Math.cos(a)*R,z=Math.sin(a)*R;
+    if(Math.abs((x-140)*.959-(z+35)*.283)<40||(x>48&&x<164&&z>90&&z<170)||(x>-2&&x<122&&z>165&&z<245)||(x>-185&&x<-79&&z>63&&z<137)||(x>-195&&x<-150&&z>40&&z<66)||(x>-125&&x<-98&&z>-108&&z<-78)||(x>-118&&x<125&&z>-300&&z<-40)||(z>-296&&z<-248)||(x>-75&&x<50&&z>84&&z<155)||(x<-228&&z>-160&&rnd()<.75)||Math.hypot(x/128,z/100)<1)continue;if(Math.sin(x*.031+1)*Math.cos(z*.027)+(z<0?.35:0)+(rnd()-.5)<-.25)continue;tree(x,z,0,4+rnd()*4.5,true)}
+  // жилищни блокове
+  const block=(x,z,w,d,h,r,c)=>{box(x,0,z,w,h,d,M(c),r,M(0x8f8d88));const C=Math.cos(r),S=Math.sin(r);for(let y=2;y<h-1.5;y+=3)for(const s of[-1,1]){const o=s*(d/2+.06);box(x+o*S,y,z+o*C,w*.9,1.35,.1,GLASS,r);}
+    for(let u=-w/2+3;u<w/2;u+=6)for(const s of[-1,1]){const o=s*(d/2+.14);box(x+u*C+o*S,.5,z-u*S+o*C,1.3,h-1,.1,M(c),r)}};
+  const bc=[0xcfc8ba,0xb98a72,0xd8d4ca,0xc4b295,0xa9aeb0];
+  for(let k=0;k<17;k++){const z=-150+k*25+rnd()*8,x=-250-(k%3)*38-rnd()*10;block(x,z,16+rnd()*8,13,(k%4==1?46:22)+rnd()*8,Math.PI/2+(rnd()-.5)*.3,bc[k%5])}
+  for(let k=0;k<7;k++)block(-190+k*52,-300-rnd()*35,24,13,k%2?44:27,(rnd()-.5)*.2,bc[(k+1)%5]);
+  for(let k=0;k<6;k++)block(-150+k*46,250+rnd()*45,26,12,18+rnd()*12,(rnd()-.5)*.5,bc[(k+2)%5]);
+
+  // играчи за нощния мач
+  const pl=[[-48,0],[-34,-20],[-36,-7],[-36,8],[-33,21],[-18,-13],[-21,2],[-17,15],[-4,-21],[-6,5],[-3,19]];
+  const players=[];for(const[x,z]of pl){players.push([x,z,0]);players.push([-x,-z,1])}players.push([3,-6,2]);
+  for(const k in spots)for(const q of spots[k])q?.sort((a,b)=>a[3]-b[3]);
+  /* ---------- знамена: Сектор Б и Сектор А ---------- */
+  // p = основа на дръжката, n = посока към терена, H = дръжка, w,h = плат, d = мотив, k = размах (0 = транспарант)
+  const flags=[],flag=(p,n,H,w,h,d,k)=>(k==1&&(p=[p[0],p[1]-1.2,p[2]],H+=1.2),0)||flags.push({p,n,H,w,h,d,k,f:rnd()*6.28});
+  {const B=(ph,d,y)=>{const q=rim(ph,d);return[[q[0],y,q[1]],[-q[2],0,-q[3]]]};
+   // по снимките от Сектор Б: много едри ръчни знамена, преобладават синьо и бяло
+   for(let k=0;k<26;k++){const r=3+(k*5)%17,[p,n]=B(154+((k*11)%26)*2.1+rnd()*.8,r+.6,Y0+r*RISE+1.2);flag(p,n,3.9+rnd()*.8,3.5,2.3,[8,11,9,14,8,13,0,12,8,14,9,15,3][k%13],1)}
+   for(let k=0;k<26;k++){const r=2+(k*7)%19,[p,n]=B(153+((k*9)%26)*2.15+rnd(),r+.6,Y0+r*RISE+1.2);flag(p,n,2.3,1.8,1.15,[8,9,13,8,2,14][k%6],1)}}
+  const slogan={s:'НИТО КАПКА СТРАХ, НИТО КРАЧКА НАЗАД!',y0:.12,y1:2.62,pts:span(154.5,207.5,0,1).map(ph=>{const q=rim(ph,-.22);return[q[0],q[1],-q[2],-q[3]]})};
+  {const n=[0,0,1];for(let k=0;k<9;k++)flag([-54+k*13.5,HB+.5,ZB+1],n,6.5,4.8,2.4,[0,8,5,9,0,9,5,8,0][k],.45);
+   // в Сектор А само синьо и бяло; блок 5 е между стълбите на 31 и 47 м от средата
+   const in5=x=>x>30&&x<48;
+   for(let k=0;k<40;k++){const r=3+(k*11)%23,q=spots.А[r],s=q[(k*37+19)%q.length];if(!in5(s[0]))flag([s[0],s[1]+1.2,s[2]],n,2.2,1.5,.9,[8,9,13,2,5,8,14,0][k%8],1)}
+   for(let k=0;k<4;k++){const r=8+(k%2)*8;flag([[-40,-18,-2,18][k],MY+r*MH+1.2,Z0-r*MD-.4],n,3.6,3.5,2.3,[0,8,9,14][k],1)}
+   for(let k=0;k<14;k++){const u=k<3;flag([u?[46.6,41,35.4][k]:47.2-k*6.8,0,Z0+.2],n,2.95,3.2,1.6,u?10:[0,5,9][k%3],0)}
+   for(const[x,r,d]of[[45.5,5,10],[39,7,8],[42.5,11,10],[36,12,10],[46,16,9],[39.5,17,10],[35.5,18.0,8]])flag([x,MY+r*MH+1.2,Z0-r*MD-.4],n,4,3.5,2.3,d,1);
+   for(const[x,r,d]of[[42,3,9],[35,4,13],[37,9,8],[45,20,8],[41.5,22,13]])flag([x,MY+r*MH+1.2,Z0-r*MD-.4],n,2.3,1.8,1.15,d,1)}
+  // остават само транспарантите по оградите, после идват знамената на Сектор Г
+  flags.splice(0,flags.length,...flags.filter(f=>!f.k));
+  {const B=(ph,d,y)=>{const q=rim(ph,d);return[[q[0],y,q[1]],[-q[2],0,-q[3]]]};
+   for(let k=0;k<14;k++){const r=3+(k*5)%17,[p,n]=B(156+((k*9)%14)*3.6+rnd()*.8,r+.6,Y0+r*RISE);flag(p,n,4.3+rnd()*.8,3.4,2.2,16+k%8,1)}
+   for(let k=0;k<6;k++){const r=6+(k*3)%14,[p,n]=B(159+k*8.4,r+.6,Y0+r*RISE);flag(p,n,2.6,1.9,1.2,[16,23,17,22,19][k],1)}}
+  const slogan2={s:'ДЪРЗОСТ И ПОСТОЯНСТВО',y0:TOP-.6,y1:TOP+1.25,pts:span(160,200,0,1).map(ph=>{const q=rim(ph,ROWS+2.93);return[q[0],q[1],-q[2],-q[3]]})};
+  if(opt.staticBoard){grp('Транспаранти');const Y=YEL,W=WHITE,U=BLUE2;
+    for(const f of flags.filter(f=>f.d<16)){const u=[f.n[2],0,-f.n[0]],at=(s,t,o=0)=>[f.p[0]+u[0]*s+f.n[0]*o,f.p[1]+f.H-f.h+t,f.p[2]+u[2]*s+f.n[2]*o],cell=(a,b,c,e,q)=>poly([at(a*f.w,c*f.h),at(b*f.w,c*f.h),at(b*f.w,e*f.h),at(a*f.w,e*f.h)],q),d=f.d;
+      if(f.k)beam(f.p,[f.p[0],f.p[1]+f.H+.1,f.p[2]],f.w>2?.1:.05,STEEL);
+      if(d==1||d==2){cell(0,1,0,.5,d==1?Y:W);cell(0,1,.5,1,U)}else if(d==4){cell(0,.5,0,.5,Y);cell(.5,1,.5,1,Y);cell(0,.5,.5,1,U);cell(.5,1,0,.5,U)}else if(d==6){for(let k=0;k<5;k++)cell(0,1,k/5,(k+1)/5,k%2?Y:U)}
+      else if(d==8||d==9)for(let k=0;k<3;k++)cell(0,1,k/3,(k+1)/3,(k==1)==(d==8)?W:U);else if(d==13){poly([at(0,0),at(f.w,0),at(0,f.h)],U);poly([at(f.w,0),at(f.w,f.h),at(0,f.h)],W)}else if(d==14)for(let k=0;k<6;k++)cell(k/6,(k+1)/6,0,1,k%2?SKY:U);
+      else if(d==10){cell(0,1,0,1,DARK);text('ULTRAS',at(f.w/2,f.h*.7,.03),u,[0,1,0],f.w/7,W);text('LEVSKI',at(f.w/2,f.h*.3,.03),u,[0,1,0],f.w/7,W)}else if(d==11||d==12||d==15){cell(0,1,0,1,d==11?SKY:d==12?DARK:U);const s=d==11?'СЕКТОР Б':d==12?'Б':'1914';text(s,at(f.w/2,f.h/2,.03),u,[0,1,0],d==12?f.h*.7:f.w/s.length*.9,d==11?BLUE:W)}
+      else{cell(0,1,0,1,d==5?W:d==7?Y:U);const s=['ЛЕВСКИ',,,'СЕКТОР Б',,'ГЕРЕНА',,'СОФИЯ'][d];text(s,at(f.w/2,f.h/2,.03),u,[0,1,0],f.w/s.length*.92,d==5||d==7?U:d==3?Y:W)}}
+    const q=slogan.pts,n=q.length-1,L=[...slogan.s];for(let k=0;k<n;k++)poly([[q[k][0],slogan.y0,q[k][1]],[q[k+1][0],slogan.y0,q[k+1][1]],[q[k+1][0],slogan.y1,q[k+1][1]],[q[k][0],slogan.y1,q[k][1]]],M(0x161d3a));
+    L.forEach((c,k)=>{const t=(.02+.96*(k+.5)/L.length)*n,a=q[Math.floor(t)],b=q[Math.floor(t)+1],e=t%1,v=a.map((m,j)=>m+(b[j]-m)*e);text(c,[v[0]+v[2]*.08,(slogan.y0+slogan.y1)/2,v[1]+v[3]*.08],[v[3],0,-v[2]],[0,1,0],1.6,W,1.1)})}
+  // хореография: повърхност над публиката (картони и голямо знаме)
+  const chor={A:[],B:[]};
+  {const L=2.65,f=r=>[MY+r*MH+L,Z0-r*MD-.45],nA=norm([0,MD,MH]),a=f(0),b=f(29.6),W=55,v=(x,p,u,t)=>chor.A.push([x,p[0],p[1],...nA,u,t]);
+   v(-W,a,0,1);v(W,a,1,1);v(W,b,1,0);v(-W,a,0,1);v(W,b,1,0);v(-W,b,0,0);
+   const p0=154,p1=207,r0=1,r1=21,Q=(ph,r)=>{const q=rim(ph,r+.6);return[q[0],Y0+r*RISE+L,q[1],...norm([-q[2],.6,-q[3]]),(ph-p0)/(p1-p0),1-(r-r0)/(r1-r0)]};
+   for(let ph=p0;ph<p1-.01;ph+=1.5)for(let r=r0;r<r1;r++){const e=Math.min(ph+1.5,p1),A1=Q(ph,r),B1=Q(e,r),C1=Q(e,r+1),D1=Q(ph,r+1);chor.B.push(A1,B1,C1,A1,C1,D1)}}
+  const top=(s,a,b)=>({s,y0:TOP+1.5,y1:TOP+5.7,pts:span(a,b,0,1).map(ph=>{const q=rim(ph,ROWS+2.5);return[q[0],q[1],-q[2],-q[3]]})});
+  chor.top=[top('ИСТОРИЯ',161,176),top('ВЕЛИКА',184,199)];
+  return{groups,people,always,players,heads,spots,board,flags,slogan,slogan2,chor,gate:{x0:-5.5,x1:21.5,y0:5.3,y1:6.7,z:-250.7}};
+}
+if(typeof module!=='undefined')module.exports=buildStadium;
+</script>
+<script>
+setTimeout(()=>{
+const $=i=>document.getElementById(i),cv=$('c'),msg=$('msg');
+const gl=cv.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+if(!gl){msg.textContent='Този браузър няма WebGL 2, затова моделът не може да се покаже тук.';return}
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();location.reload()});
+/* матрици (по колони) */
+const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o};
+const nrm=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)},crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const look=(e,t,u)=>{const z=nrm([e[0]-t[0],e[1]-t[1],e[2]-t[2]]),x=nrm(crs(u,z)),y=crs(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1])};
+const persp=(f,a,n,r)=>{const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,-(wide<1?.06:.09),(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0])};
+const ortho=(s,n,r)=>new Float32Array([1/s,0,0,0,0,1/s,0,0,0,0,-2/(r-n),0,0,0,-(r+n)/(r-n),1]);
+function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DShadow;\n'+s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let k=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);k<n;k++){const a=gl.getActiveUniform(p,k).name.replace('[0]','');u[a]=gl.getUniformLocation(p,a)}return{p,u}}
+const VS=`layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec4 c;layout(location=3)in vec4 ip;layout(location=4)in vec4 ic;layout(location=5)in vec2 ia;
+uniform mat4 vp,sm;uniform float inst,sitd,jmp,jt,jarm;uniform vec3 eye;out vec3 W,Nn;out vec4 C;out vec4 S;
+void main(){vec3 q=p,nq=n;float lift=0.;if(inst>.5&&ip.y>.5&&jmp>0.&&ia.x>-.5){float h=fract(sin(dot(ip.xz,vec2(12.99,78.23)))*43758.5),ph=fract(jt+h*.015),t=clamp((ph-.2)/.52,0.,1.),air=step(.2,ph)*step(ph,.72);
+ float k=ph<.2?sin(ph/.2*3.14159):(ph>.72?sin(min((ph-.72)/.23,1.)*3.14159):0.);lift=air*4.*t*(1.-t)*.42;
+ if(q.y<.8){q.y*=1.-.3*k;q.z-=air*sin(t*3.14159)*.12*(.8-q.y);}else q.y-=.24*k;
+ if(abs(q.x)>.23&&q.y<1.5){float sg=sign(q.x),r=jarm*(.35+.65*smoothstep(.08,.3,ph)*(1.-smoothstep(.72,.95,ph))),a=r*2.5*sg,py=1.38-.24*k,ca=cos(a),sa=sin(a);vec2 v=vec2(q.x-.285*sg,q.y-py);q.xy=vec2(.285*sg,py)+vec2(v.x*ca-v.y*sa,v.x*sa+v.y*ca);nq.xy=vec2(nq.x*ca-nq.y*sa,nq.x*sa+nq.y*ca);}}
+if(inst>.5){float sw=sin(ia.x+(q.x>0.?0.:3.14159))*ia.y;if(q.y<.8)q.z+=sw*(.8-q.y)*.6;else if(abs(q.x)>.2&&q.y<1.38)q.z-=sw*(1.38-q.y)*.5;float c=cos(ip.w),s=sin(ip.w);q=vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);nq=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);}
+W=q+ip.xyz*inst;if(inst>.5&&ip.y>.5)W.y-=sitd;W.y+=lift;Nn=nq;C=inst>.5&&c.a>.5?vec4(ic.rgb,1.):c;if(inst>.5)C.a=1.;S=sm*vec4(W,1.);gl_Position=vp*vec4(W,1.);if(inst>.5&&distance(ip.xz,eye.xz)<.75&&abs(ip.y+1.3-eye.y)<1.)gl_Position=vec4(2,2,2,1);}`;
+const VF=`layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec4 e;layout(location=3)in vec2 t;layout(location=4)in vec3 b;
+uniform mat4 vp,sm;uniform float tm,seatd;uniform vec3 eye;out vec3 W,Nn;out vec4 C;out vec4 S;out vec2 TX;
+void main(){vec3 d=vec3(n.z,0.,-n.x);float A=.16*e.w*min(e.x,2.2)*step(.01,e.x),k=2.6,a=k*e.x-tm*(4.2+e.y*.12)+e.y;
+ float sw=e.w*e.z*.16*sin(tm*1.3+e.y);W=p+n*(A*sin(a)+sw)+d*e.w*e.z*.10*sin(tm*.9+e.y*2.)-vec3(0.,.05*e.w*e.x*(1.+.5*sin(tm*1.7+e.y)),0.);
+ if(distance(eye,b)<seatd)W=b;Nn=normalize(n-d*A*k*cos(a));C=vec4(1.);TX=t;S=sm*vec4(W,1.);gl_Position=vp*vec4(W,1.);}`;
+const FS=`in vec3 W,Nn;in vec4 C;in vec4 S;out vec4 o;uniform vec3 eye,sun,sky,zen;
+vec3 tm(vec3 c){c*=.82;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);float g=dot(c,vec3(.3,.59,.11));return pow(clamp(mix(vec3(g),c,.93),0.,1.),vec3(1./2.2));}
+uniform float day,warm,fogK,near0;uniform vec4 lamp;uniform vec3 H[4];uniform sampler2DShadow sh;
+float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+void main(){vec3 V=eye-W;float D=length(V);vec3 n=normalize(Nn);if(dot(n,V)<0.)n=-n;
+ vec3 a=pow(C.rgb,vec3(2.2));
+#ifdef FLAG
+ a=pow(texture(ft,TX).rgb,vec3(2.2));
+#endif
+int m=int(C.a*255.+.5);
+ if(m==200)a*=.82+.2*vn(W.xz*.35)+.16*vn(W.xz*2.1)*smoothstep(260.,40.,D);
+ if(m==220){a*=.78+.26*vn(W.xz*.11+W.y*.3)+.12*vn(W.xz*.7);if(abs(n.y)<.5)a*=.86+.14*vn(vec2((W.x+W.z)*1.7,W.y*.12))-.1*smoothstep(.6,0.,fract(W.y));}
+ if(m==255&&D<60.)a*=.96+.08*h2(floor(W.xz*14.+W.y*9.));
+ vec3 c=a*vec3(.010,.014,.026)*(1.-day);float on=(lamp.x+lamp.y+lamp.z+lamp.w)*.25;
+ if(day>.005){float s=0.;vec3 q=S.xyz/S.w*.5+.5;float b=.0007+.0012*(1.-abs(dot(n,sun)));
+  if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.){vec2 t=1./vec2(textureSize(sh,0));for(int x=0;x<4;x++)for(int y=0;y<4;y++)s+=texture(sh,vec3(q.xy+(vec2(x,y)-1.5)*t*1.3,q.z-b));s/=16.;}else s=1.;
+  float d=max(dot(n,sun),0.)*s;
+  vec3 amb=mix(vec3(.17,.16,.13),vec3(.36,.45,.60),n.y*.5+.5)*(.75+.25*s);
+  float ao=1.;if(m==200||m==220){float e=pow(pow(abs(W.x)/87.,2.4)+pow(abs(W.z)/57.5,2.4),1./2.4);ao=mix(1.,.72,smoothstep(.92,1.,e)*step(e,1.)*step(W.y,.5));}amb*=ao;
+  if(m==200&&abs(W.x)<56.&&abs(W.z)<37.){float st=mod(floor((W.x+52.5)/5.25),2.)*2.-1.;vec3 v=normalize(V);a*=1.+.13*st*sign(v.x+.0001)*smoothstep(0.,.35,abs(v.x));a*=.92+.16*h2(floor(W.xz*9.));}
+  vec3 l=a*(amb+mix(vec3(1.55,1.43,1.22),vec3(1.9,.95,.42),warm)*d*day);
+  vec3 hv=normalize(sun+V/D);float fr=pow(1.-max(dot(n,V/D),0.),5.);
+  l+=vec3(1.,.95,.85)*pow(max(dot(n,hv),0.),m==150?160.:34.)*(m==150?2.2:(m==200?.05:.12))*s*day;
+  l+=mix(sky,zen,max(n.y,0.))*fr*(m==150?.55:.07);
+  if(m==150){vec3 r=reflect(-V/D,n);l=mix(l,mix(mix(sky,zen,max(r.y,0.)),vec3(.8,.5,.35),warm)*(.55+.45*max(r.y,0.)),.5);}
+  c+=l*day;
+ }
+ if(on>.005){
+  float e=pow(pow(abs(W.x)/87.,2.4)+pow(abs(W.z)/57.5,2.4),1./2.4),k=1.-smoothstep(1.28,1.75,e);
+  for(int i=0;i<4;i++){vec3 L=H[i]-W;float l=length(L);L/=l;float cone=smoothstep(.45,.93,dot(L,normalize(H[i])));
+   c+=lamp[i]*a*max(dot(n,L),0.)*(.12+cone)*k*vec3(.95,1.,1.05)*6200./(l*l);}
+  c+=on*a*k*vec3(.05,.055,.065);
+ }
+ if(m==150)c+=vec3(1.,.72,.36)*step(.62,h2(floor(W.xz*.22+W.y*.31)))*.28*(1.-day);
+ if(m==100){int t=W.z<0.?(W.x<0.?0:1):(W.x<0.?2:3);c+=vec3(3.)*lamp[t];}
+ float f=1.-exp(-pow(max(D-near0,0.)*fogK,1.5));c=mix(c,sky,f);
+ o=vec4(tm(c*mix(1.35,1.0,day)),1);}`;
+const sky=prog(`uniform vec2 sc;uniform float off;out vec2 P;void main(){vec2 v=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);P=vec2(v.x*sc.x,(v.y-off)*sc.y);gl_Position=vec4(v,.9999,1);}`,
+`in vec2 P;out vec4 o;uniform vec3 R,U,F,sun,sky,zen;uniform float day,warm;
+`+'vec3 tm(vec3 c){c*=.82;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);float g=dot(c,vec3(.3,.59,.11));return pow(clamp(mix(vec3(g),c,.93),0.,1.),vec3(1./2.2));}\n'+`
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int k=0;k<5;k++){s+=a*n2(p);p=p*2.03+17.;a*=.5;}return s;}
+void main(){vec3 d=normalize(F+P.x*R+P.y*U);float y=max(d.y,0.);
+ vec3 c=mix(sky,zen,pow(y,.55));float sd=max(dot(d,sun),0.);
+ c+=mix(vec3(1.,.9,.7),vec3(1.4,.6,.2),warm)*(pow(sd,8.)*.25+pow(sd,90.)*.6)*(day+warm*.6);
+ if(d.y>.005){vec2 q=d.xz/d.y*.9;float cl=smoothstep(.48,.78,fbm(q*.55+vec2(3.,1.)));float sh=fbm(q*.55+vec2(3.,1.)+sun.xz*.05);
+  vec3 cc=mix(vec3(1.05,1.05,1.08)*(1.1-.45*sh),vec3(1.2,.62,.38),warm*(1.-day*.5))*(day+warm*.5)+vec3(.02,.025,.04);
+  c=mix(c,cc,cl*smoothstep(.0,.18,d.y)*.85);
+  float st=step(.9975,h(floor(d.xz/d.y*160.)))*smoothstep(.05,.3,d.y)*(1.-day)*(1.-cl);c+=vec3(.9)*st;}
+ if(d.y<0.)c=mix(sky,sky*.8,min(-d.y*4.,1.));
+ o=vec4(tm(c*mix(1.35,1.0,day)),1);}`),
+main=prog(VS,FS),flg=prog(VF,'#define FLAG\nin vec2 TX;uniform sampler2D ft;\n'+FS),dep=prog(VS,'void main(){}');
+const halo=prog(`uniform vec3 H[4];uniform vec4 lamp;uniform mat4 vp;uniform float px;out float A;void main(){A=lamp[gl_VertexID];gl_Position=vp*vec4(H[gl_VertexID],1.);gl_PointSize=clamp(px*34./gl_Position.w,8.,420.);}`,
+`in float A;out vec4 o;void main(){float r=length(gl_PointCoord-.5)*2.;float a=pow(max(1.-r,0.),2.6);o=vec4(vec3(.75,.87,1.)*a*.85*A,1);}`);
+const led=prog(`layout(location=0)in vec3 p;layout(location=1)in vec2 t;uniform mat4 vp;out vec2 T;void main(){T=t;gl_Position=vp*vec4(p,1.);}`,
+`in vec2 T;out vec4 o;uniform sampler2D tx;uniform float gain;void main(){o=vec4(texture(tx,T).rgb*gain,1);}`);
+
+const M=buildStadium();
+/* общ буфер */
+let nv=0,ni=0;for(const g of M.groups){nv+=g.p.length/3;ni+=g.i.length}
+const buf=new ArrayBuffer(nv*20),f32=new Float32Array(buf),i8=new Int8Array(buf),u8=new Uint8Array(buf),idx=new Uint32Array(ni);
+{let v=0,q=0;for(const g of M.groups){const b=v;for(let k=0;k<g.p.length/3;k++,v++){for(let j=0;j<3;j++){f32[v*5+j]=g.p[k*3+j];i8[v*20+12+j]=Math.round(g.n[k*3+j]*127)}for(let j=0;j<4;j++)u8[v*20+16+j]=g.c[k*4+j]}for(const x of g.i)idx[q++]=x+b;g.p=g.n=g.c=g.i=null}}
+const heads=new Float32Array(M.heads.flat());
+function vao(data,ix){const a=gl.createVertexArray();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+  [[0,3,gl.FLOAT,0],[1,3,gl.BYTE,12],[2,4,gl.UNSIGNED_BYTE,16]].forEach(([l,n,t,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,t,t!=gl.FLOAT,20,o)});
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);return a}
+const mesh=vao(buf,idx);
+/* човече: тяло и глава, повторено за всеки */
+let pv,pn,pc=M.people.length,crowdB,always,plr,ball,markM;{const B=[],I=[];const bx=(x,y,z,w,h,d,c)=>{const a=w/2,b=d/2,F=[[[-a,0,b],[a,0,b],[a,h,b],[-a,h,b],[0,0,1]],[[-a,0,-b],[a,0,-b],[a,h,-b],[-a,h,-b],[0,0,-1]],[[a,0,-b],[a,0,b],[a,h,b],[a,h,-b],[1,0,0]],[[-a,0,-b],[-a,0,b],[-a,h,b],[-a,h,-b],[-1,0,0]],[[-a,h,-b],[a,h,-b],[a,h,b],[-a,h,b],[0,1,0]]];
+  for(const f of F){const s=B.length;for(let k=0;k<4;k++)B.push([f[k][0]+x,f[k][1]+y,f[k][2]+z,f[4],c]);I.push(s,s+1,s+2,s,s+2,s+3)}};
+  const J=[44,50,68,0],K=[214,168,138,0];bx(-.1,0,0,.16,.8,.2,J);bx(.1,0,0,.16,.8,.2,J);bx(0,.78,0,.44,.62,.26,[255,255,255,255]);
+  bx(-.285,.86,0,.12,.52,.15,[255,255,255,255]);bx(.285,.86,0,.12,.52,.15,[255,255,255,255]);bx(-.285,.74,0,.1,.13,.11,K);bx(.285,.74,0,.1,.13,.11,K);
+  bx(0,1.4,0,.11,.08,.11,K);bx(0,1.47,0,.21,.25,.23,K);bx(0,1.69,.01,.22,.06,.24,[58,44,34,0]);
+  const b=new ArrayBuffer(B.length*20),f=new Float32Array(b),n=new Int8Array(b),c=new Uint8Array(b);B.forEach((v,k)=>{f.set(v.slice(0,3),k*5);n.set(v[3].map(x=>x*127),k*20+12);c.set(v[4],k*20+16)});
+  const mk=(BB,II,list,dyn)=>{const bb=new ArrayBuffer(BB.length*20),ff=new Float32Array(bb),nn=new Int8Array(bb),cc=new Uint8Array(bb);BB.forEach((v,k)=>{ff.set(v.slice(0,3),k*5);nn.set(v[3].map(x=>x*127),k*20+12);cc.set(v[4],k*20+16)});
+    const v=vao(bb,new Uint16Array(II)),ib=new ArrayBuffer(list.length*28),g=new Float32Array(ib),u=new Uint8Array(ib);list.forEach((p,k)=>{g.set([p[0],p[1],p[2],p[3],0,0],k*7);u.set([p[4],p[5],p[6],255],k*28+24)});
+    const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,ib,dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,28,0);gl.vertexAttribDivisor(3,1);gl.enableVertexAttribArray(5);gl.vertexAttribPointer(5,2,gl.FLOAT,false,28,16);gl.vertexAttribDivisor(5,1);gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,28,24);gl.vertexAttribDivisor(4,1);gl.bindVertexArray(null);
+    return{v,n:II.length,c:list.length,buf,g,ib}};
+  always=mk(B,I,M.always);
+  const TEAM=[[30,70,190],[245,246,248],[236,224,32]];plr=mk(B,I,M.players.map(([x,z,t])=>[x,.1,z,t==0?Math.PI/2:-Math.PI/2,...TEAM[t]]),true);
+  {const keepB=B.slice(),keepI=I.slice();B.length=0;I.length=0;bx(0,0,0,.22,.22,.22,[255,255,255,255]);ball=mk(B.slice(),I.slice(),[[0,.1,0,0,250,250,250]],true);B.length=0;I.length=0;B.push(...keepB);I.push(...keepI)}
+  {const kB=B.slice(),kI=I.slice();B.length=0;I.length=0;const W=[255,255,255,255];bx(0,0,0,.52,.5,.46,W);bx(0,.5,0,.1,3.2,.1,W);bx(0,3.6,0,1.1,1.1,1.1,W);markM=mk(B.slice(),I.slice(),Array.from({length:8},()=>[0,-50,0,0,255,206,0]),true);markM.c=0;B.length=0;I.length=0;B.push(...kB);I.push(...kI)}
+  crowdB=mk(B,I,M.people)}
+gl.bindVertexArray(null);
+/* екранът на таблото */
+const bc=document.createElement('canvas');bc.width=1024;bc.height=900;const bx=bc.getContext('2d'),bt=gl.createTexture(),bv=gl.createVertexArray();
+gl.bindVertexArray(bv);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());{const b=M.board,o=[[0,1],[1,1],[1,0],[0,0]],d=[];for(const k of[0,1,2,0,2,3])d.push(...b[k],...o[k]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW)}
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);gl.bindVertexArray(null);
+function board(){const t='19:14';
+  const g=bx,f=(s,z,x,y,c,w)=>{g.font='800 '+z+'px "Sofia Sans Condensed","Arial Narrow",Arial,sans-serif';g.fillStyle=c;g.fillText(s,x,y,w)};
+  // подредба като на истинското табло: резултат, час в зелено, ред с надпис и картина отдолу
+  g.fillStyle='#04060c';g.fillRect(0,0,1024,900);g.textAlign='center';g.textBaseline='middle';
+  f('0',230,150,160,'#ffe04a');f('0',230,874,160,'#ffe04a');f(t,170,512,172,'#3fe06a');f('Стадион „Георги Аспарухов“',92,512,328,'#fff',980);
+  // картина: осветен терен нощем
+  g.save();g.beginPath();g.rect(0,392,1024,430);g.clip();let w=g.createLinearGradient(0,392,0,640);w.addColorStop(0,'#0a2f7c');w.addColorStop(1,'#38a3dd');g.fillStyle=w;g.fillRect(0,392,1024,430);
+  for(const[x,s]of[[110,1],[914,-1]]){w=g.createRadialGradient(x,440,4,x,440,330);w.addColorStop(0,'rgba(255,255,255,.95)');w.addColorStop(.12,'rgba(210,235,255,.6)');w.addColorStop(1,'rgba(160,215,255,0)');g.fillStyle=w;g.fillRect(0,392,1024,430)}
+  g.fillStyle='#1c3f96';g.beginPath();g.moveTo(0,560);g.quadraticCurveTo(512,640,1024,560);g.lineTo(1024,680);g.lineTo(0,680);g.fill();
+  for(let k=0;k<420;k++){const x=k*97%1024,y=578+k*53%74+20*Math.sin(x/326);g.fillStyle=['#fff','#f7cd1c','#7fb4e6','#0c1f55'][k%4];g.fillRect(x,y,5,5)}
+  for(let k=0;k<8;k++){g.fillStyle=k%2?'#3d9a3a':'#358a33';g.beginPath();g.moveTo(512+(k-4)*110,664);g.lineTo(512+(k-3)*110,664);g.lineTo(512+(k-3)*190,822);g.lineTo(512+(k-4)*190,822);g.fill()}
+  g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.moveTo(512,664);g.lineTo(512,822);g.stroke();g.beginPath();g.ellipse(512,738,150,40,0,0,7);g.stroke();g.restore();
+  g.fillStyle='rgba(0,0,0,.2)';for(let k=0;k<1024;k+=6)g.fillRect(k,0,1.5,900);for(let k=0;k<900;k+=6)g.fillRect(0,k,1024,1.5);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,bt);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bc);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.activeTexture(gl.TEXTURE0)}
+board();document.fonts?.ready.then(()=>{board();req()});
+/* знамена */
+const fc=document.createElement('canvas');fc.width=3072;fc.height=1024;const ft=gl.createTexture(),fv=gl.createVertexArray();let fn=0,fs=null;
+function flagArt(){const g=fc.getContext('2d'),U='#1c44b0',Y='#f7cd1c',W='#f4f5f6';g.textAlign='center';g.textBaseline='middle';
+  [['ЛЕВСКИ',U,W],[1,Y],[1,W],['СЕКТОР Б',U,Y],[2],['ГЕРЕНА',W,U],[3],['СОФИЯ',Y,U]].forEach((d,k)=>{const x=k%2*512,y=(k>>1)*240;g.fillStyle=typeof d[0]=='string'?d[1]:U;g.fillRect(x,y,512,240);
+    if(d[0]===1){g.fillStyle=d[1];g.fillRect(x,y+120,512,120)}else if(d[0]===2){g.fillStyle=Y;g.fillRect(x+256,y,256,120);g.fillRect(x,y+120,256,120)}else if(d[0]===3){g.fillStyle=Y;for(const j of[1,3])g.fillRect(x,y+j*48,512,48)}
+    else{g.fillStyle=d[2];g.font='800 150px "Sofia Sans Condensed","Arial Narrow",Arial,sans-serif';g.fillText(d[0],x+256,y+126,450)}});
+  const N='#12162b',S='#7fb4e6',tx=(s,x,y,z,c,w)=>{g.fillStyle=c;g.font='800 '+z+'px "Sofia Sans Condensed","Arial Narrow",Arial,sans-serif';g.fillText(s,x,y,w)};
+  for(let k=8;k<16;k++){const x=1024+k%2*512,y=((k-8)>>1)*240,R=(c,a,b,w,h)=>{g.fillStyle=c;g.fillRect(x+a,y+b,w,h)};
+    if(k==8){R(U,0,0,512,240);R(W,0,80,512,80)}if(k==9){R(W,0,0,512,240);R(U,0,80,512,80)}
+    if(k==10){R(N,0,0,512,240);R(S,40,116,432,8);tx('ULTRAS',x+256,y+64,104,W,420);tx('LEVSKI',x+256,y+184,104,W,420)}
+    if(k==11){R(S,0,0,512,240);tx('СЕКТОР Б',x+256,y+126,140,'#14235c',440)}
+    if(k==12){R(N,0,0,512,240);R(S,0,0,512,18);R(S,0,222,512,18);tx('Б',x+256,y+128,210,W,200)}
+    if(k==13){R(W,0,0,512,240);g.fillStyle=U;g.beginPath();g.moveTo(x,y);g.lineTo(x,y+240);g.lineTo(x+512,y+240);g.fill()}
+    if(k==14){R(U,0,0,512,240);g.save();g.beginPath();g.rect(x,y,512,240);g.clip();g.fillStyle=S;for(let j=0;j<10;j++){const a=j*Math.PI/5;g.beginPath();g.moveTo(x+256,y+120);g.lineTo(x+256+400*Math.cos(a),y+120+400*Math.sin(a));g.lineTo(x+256+400*Math.cos(a+.31),y+120+400*Math.sin(a+.31));g.fill()}g.restore()}
+    if(k==15){R(U,0,0,512,240);tx('1914',x+256,y+128,180,W,420)}}
+  const K='#15171d';
+  for(let k=16;k<24;k++){const x=2048+k%2*512,y=((k-16)>>1)*240,R=(c,a,b,w,h)=>{g.fillStyle=c;g.fillRect(x+a,y+b,w,h)},C=(cx,cy,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x+cx,y+cy,r,0,7);g.fill()};
+    if(k==16){R(K,0,0,512,240);C(256,112,88,'#f4f5f6');C(256,112,68,'#1c44b0');C(256,112,32,'#f4f5f6');tx('СЕКТОР Б',x+256,y+218,34,'#f4f5f6',300)}
+    if(k==17){R('#f4f5f6',0,0,512,240);g.fillStyle=K;g.beginPath();g.moveTo(x,y);g.lineTo(x+512,y);g.lineTo(x,y+240);g.fill();g.fillStyle='#1c44b0';g.beginPath();g.moveTo(x+512,y);g.lineTo(x+512,y+60);g.lineTo(x+128,y+240);g.lineTo(x,y+240);g.fill()}
+    if(k==18){R('#0f1a3c',0,0,512,240);g.strokeStyle='#e9e9e6';g.lineWidth=16;g.beginPath();g.moveTo(x+150,y+40);g.lineTo(x+362,y+210);g.moveTo(x+362,y+40);g.lineTo(x+150,y+210);g.stroke();
+      C(256,108,62,'#e9e9e6');R('#e9e9e6',222,150,68,30);C(232,104,17,'#0f1a3c');C(280,104,17,'#0f1a3c');R('#0f1a3c',247,124,18,16);for(let j=0;j<4;j++)R('#0f1a3c',230+j*15,160,3,20)}
+    if(k==19){R('#1c44b0',0,0,512,240);for(let j=0;j<9;j++)for(const s of[-1,1]){const a=Math.PI/2+s*(.55+j*.2);g.fillStyle='#e9c34b';g.beginPath();g.ellipse(x+256+Math.cos(a)*96,y+128+Math.sin(a)*96,16,7,a,0,7);g.fill()}tx('1914',x+256,y+128,78,'#f4f5f6',190)}
+    if(k==20){R('#f4f5f6',0,0,512,240);g.fillStyle='#1c44b0';g.beginPath();g.moveTo(x,y+170);g.lineTo(x+512,y+40);g.lineTo(x+512,y+110);g.lineTo(x,y+240);g.fill();tx('ГЕРЕНА',x+190,y+70,86,'#1c44b0',320)}
+    if(k==21){R('#101833',0,0,512,240);R('#7fb4e6',0,30,512,10);R('#7fb4e6',0,200,512,10);tx('ДЪРЗОСТ',x+256,y+124,120,'#f4f5f6',460)}
+    if(k==22){R(K,0,0,512,240);tx('Б',x+256,y+128,210,'#3f78db',200);R('#3f78db',0,0,512,14);R('#3f78db',0,226,512,14)}
+    if(k==23)for(let j=0;j<8;j++)R(j%2?'#f4f5f6':'#7fb4e6',j*64,0,64,240)}
+  g.fillStyle='#b9c0c6';g.fillRect(0,960,3072,64);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,ft);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,fc);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.activeTexture(gl.TEXTURE0)}
+flagArt();document.fonts?.ready.then(()=>{flagArt();req()});
+{const D=[],put=(f,x,y,o,s,u,v)=>{const d=[f.n[2],-f.n[0]];D.push(f.p[0]+d[0]*x+f.n[0]*o,f.p[1]+y,f.p[2]+d[1]*x+f.n[2]*o,...f.n,s,f.f,y,f.k,u,v,...f.p)};
+  for(const f of[...M.flags].sort((a,b)=>(a.k?1:0)-(b.k?1:0))){if(f.k&&fs==null)fs=D.length/15;const nx=f.k?(f.w>2?14:7):1,ny=f.k?3:1,x0=(f.d%2+2*Math.floor(f.d/8))/6+.0015,y0=((f.d&7)>>1)*240/1024+.004,c=(i,j)=>put(f,i/nx*f.w,f.H-j/ny*f.h,0,i/nx*f.w,x0+i/nx*.1637,y0+j/ny*.2264);
+    for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){c(i,j);c(i+1,j);c(i+1,j+1);c(i,j);c(i+1,j+1);c(i,j+1)}
+    if(f.k){const w=f.w>2?.06:.025;for(const[ax,ao]of[[1,0],[0,1]])for(const[s,y]of[[-1,0],[1,0],[1,1],[-1,0],[1,1],[-1,1]])put(f,s*w*ax,y*(f.H+.12),s*w*ao,0,.5,.97)}}
+  fn=D.length/15;gl.bindVertexArray(fv);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(D),gl.STATIC_DRAW);
+  [[0,3,0],[1,3,12],[2,4,24],[3,2,40],[4,3,48]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,60,o)});gl.bindVertexArray(null)}
+/* дългият транспарант пред Сектор Б */
+function banner(L,unit,bg,fg,font,fit){const c=document.createElement('canvas');c.width=4096;c.height=136;const t=gl.createTexture(),v=gl.createVertexArray();
+  const art=()=>{const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle=bg;g.fillRect(0,0,4096,136);g.font=font;g.textAlign='center';g.textBaseline='alphabetic';g.fillStyle=fg;
+    const w=g.measureText(L.s).width;let ln=0;for(let k=1;k<L.pts.length;k++)ln+=Math.hypot(L.pts[k][0]-L.pts[k-1][0],L.pts[k][1]-L.pts[k-1][1]);g.setTransform(fit?Math.min(3960/w,4096/136/(ln/(L.y1-L.y0))*1.35):3960/w,0,0,1,2048,112);g.fillText(L.s,0,0);
+    gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,8);gl.activeTexture(gl.TEXTURE0)};
+  art();document.fonts?.ready.then(()=>{art();req()});
+  const D=[],q=L.pts,len=[0];for(let k=1;k<q.length;k++)len.push(len[k-1]+Math.hypot(q[k][0]-q[k-1][0],q[k][1]-q[k-1][1]));
+  const vv=(k,s)=>D.push(q[k][0],s?L.y1:L.y0,q[k][1],q[k][2],0,q[k][3],0,0,0,0,len[k]/len[len.length-1],s?0:1,0,-999,0);
+  for(let k=0;k<q.length-1;k++){vv(k,0);vv(k+1,0);vv(k+1,1);vv(k,0);vv(k+1,1);vv(k,1)}
+  gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(D),gl.STATIC_DRAW);
+  [[0,3,0],[1,3,12],[2,4,24],[3,2,40],[4,3,48]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,60,o)});gl.bindVertexArray(null);return{v,n:D.length/15,unit}}
+const SLAB='900 122px "Roboto Slab",Rockwell,"Arial Black",Arial,sans-serif',SANS='800 118px "Sofia Sans Condensed","Arial Narrow",Arial,sans-serif',gz=M.gate;
+const chTop=[0,1].map(k=>banner(M.chor.top[k],8+k,'#1a46b4','#f4f5f6','900 112px "Roboto Slab",Rockwell,"Arial Black",Arial,sans-serif',true));
+const bans=[banner(M.slogan,3,'#161d3a','#f3f4f6',SLAB),banner(M.slogan2,6,'#1b2550','#f2c81e',SANS),
+  banner({s:'VIVACOM АРЕНА – Георги Аспарухов',y0:gz.y0,y1:gz.y1,pts:[[gz.x1,gz.z,0,-1],[gz.x0,gz.z,0,-1]]},7,'#3d4045','#ffffff','700 104px "Sofia Sans",Arial,sans-serif')];
+/* хореографии: картони в Сектор А и голямо знаме в Сектор Б */
+let choOn=false,choA=false,choB=false;const chv={};
+function texU(unit,c){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,8);gl.activeTexture(gl.TEXTURE0)}
+const FN='"Sofia Sans Condensed","Arial Narrow",Arial,sans-serif';
+function choArt(){
+  // Сектор А: всеки картон е една клетка, жълти букви на синьо
+  const cw=224,ch=58,s=document.createElement('canvas');s.width=cw;s.height=ch;let g=s.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,cw,ch);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
+  g.font='800 40px '+FN;g.fillText('ШАМПИОНИ',cw/2,ch*.52,cw*.9);const m=g.getImageData(0,0,cw,ch).data;
+  const A=document.createElement('canvas');A.width=cw*8;A.height=ch*8;g=A.getContext('2d');let sd=7;const rn=()=>(sd=sd*16807%2147483647)/2147483647;
+  for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){const k=m[(y*cw+x)*4]>110,v=.88+rn()*.2,c=k?[247,201,28]:(rn()<.5?[30,72,178]:[38,90,198]);g.fillStyle=`rgb(${c.map(z=>z*v|0)})`;g.fillRect(x*8,y*8,7.4,7.4)}
+  g.fillStyle='rgba(0,0,0,.25)';for(let x=0;x<A.width;x+=8)g.fillRect(x+7.4,0,.6,A.height);texU(4,A);
+  // Сектор Б: мозайка от картони по снимката: оранжево-бяло вляво, бели ивици по синьото, голям надпис ЛЕВСКИ, жълто-червена вълна и трибагреник вдясно
+  {const cw2=240,ch2=46,S=18,B=document.createElement('canvas');B.width=cw2*S;B.height=ch2*S;const b=B.getContext('2d');let sd2=11;const rn2=()=>(sd2=sd2*16807%2147483647)/2147483647;
+   const nz=(x,y)=>Math.sin(x*41.3+y*17.1)*.5+Math.sin(x*13.7-y*29.3)*.5;
+   // надписът ЛЕВСКИ: рисува се в мрежа с размера на картоните и всяка клетка е един картон
+   const tm=document.createElement('canvas');tm.width=cw2;tm.height=ch2;const tg=tm.getContext('2d');tg.fillStyle='#000';tg.fillRect(0,0,cw2,ch2);tg.fillStyle='#fff';tg.textAlign='center';tg.textBaseline='middle';
+   tg.font='800 27px '+FN;tg.setTransform(.82,0,0,1,cw2*.625,ch2*.355);tg.fillText('ЛЕВСКИ',0,0,cw2*.46/.82);const TM=tg.getImageData(0,0,cw2,ch2).data;
+   const W=[245,246,248],Y=[247,201,28],R=[214,40,44],O=[236,116,70],GR=[40,140,72],DB=[22,52,150];
+const col=(u,v)=>{const j=.025*nz(u*9,v*7);
+  if(v<.045+j*.4)return W;
+  if(TM[((v*ch2|0)*cw2+(u*cw2|0))*4]>110)return W;
+  // жълто-червената вълна долу вдясно
+  const wv=.7-.04*Math.sin(u*7+.4)-.12*Math.exp(-Math.pow((u-.66)/.06,2)),wl=.44+j;
+  if(u>wl&&v>wv+j&&v<.93+j)return u<.58+j?Y:u<.74+j?R:u<.87+j?Y:R;
+  if(u>wl-.03&&v>wv-.07+j&&v<=wv+j)return W;
+  // българският трибагреник в десния край
+  if(u>.9+j&&v<wv-.07){return v<.24+j?W:v<.43+j?GR:R}
+  // на мястото на бялото око: голям надпис ЛЕВСКИ
+  // тъмносин фон зад надписа
+  const ex=(u-.625)/.27,ey=(v-.36)/.27;if(Math.pow(Math.abs(ex),4)+Math.pow(Math.abs(ey),4)<1+j*3)return DB;
+  // вляво: оранжево и бяло на шахматни петна
+  if(u<.11+j){const a=Math.sin((u*6+v)*28),b=Math.sin((u*6-v)*22);return a>.25?(b>-.2?O:W):b>.6?W:null}
+  // широки бели ивици по синьото
+  if(u<.36&&Math.sin((u*5+v)*13+1)>.62)return W;
+  if(u>.82&&u<.9&&Math.sin((u*6-v)*17)>.45)return W;
+  return null};
+   for(let y=0;y<ch2;y++)for(let x=0;x<cw2;x++){const c=col((x+.5)/cw2,(y+.5)/ch2),v=.86+rn2()*.22,k=c||(rn2()<.5?[52,108,200]:[90,150,222]);
+     b.fillStyle=`rgb(${k.map(z=>Math.min(255,z*v)|0)})`;b.fillRect(x*S,y*S,S-1,S-1)}
+   b.fillStyle='rgba(0,0,0,.35)';for(let x=0;x<B.width;x+=S)b.fillRect(x+S-1,0,1,B.height);for(let y=0;y<B.height;y+=S)b.fillRect(0,y+S-1,B.width,1);
+   texU(5,B)}}
+choArt();document.fonts?.ready.then(()=>{choArt();req()});
+for(const k of['A','B']){const D=[];for(const v of M.chor[k])D.push(v[0],v[1],v[2],v[3],v[4],v[5],0,0,0,0,v[6],v[7],0,-999,0);chv[k]={n:D.length/15,v:gl.createVertexArray()};
+  gl.bindVertexArray(chv[k].v);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(D),gl.STATIC_DRAW);
+  [[0,3,0],[1,3,12],[2,4,24],[3,2,40],[4,3,48]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,60,o)});gl.bindVertexArray(null)}
+/* мачът: топката се подава, играчите следват играта */
+const G={b:[0,0],v:[0,0],own:null,hold:0,p:M.players.map(([x,z,t])=>({h:[x,z],x,z,t,vx:0,vz:0,ph:Math.random()*6}))};
+G.own=G.p[G.p.length-2];G.hold=1;
+function play(dt){const B=G.b,P=G.p,fl=P.filter(p=>p.t<2);
+  if(G.own){const o=G.own;G.hold-=dt;B[0]=o.x+(o.t==0?.5:-.5);B[1]=o.z;
+    if(G.hold<=0){const mates=fl.filter(p=>p!=o&&(Math.random()<.78?p.t==o.t:p.t!=o.t)&&Math.hypot(p.x-o.x,p.z-o.z)<32),to=mates[Math.random()*mates.length|0]||fl[Math.random()*fl.length|0];
+      const lead=[to.x+to.vx*.8,to.z+to.vz*.8],d=Math.hypot(lead[0]-B[0],lead[1]-B[1])||1,sp=13+Math.random()*6;G.v=[(lead[0]-B[0])/d*sp,(lead[1]-B[1])/d*sp];G.last=o;G.own=null;G.free=0}}
+  else{G.free+=dt;B[0]+=G.v[0]*dt;B[1]+=G.v[1]*dt;G.v[0]*=1-.35*dt;G.v[1]*=1-.35*dt;
+    if(Math.abs(B[0])>52||Math.abs(B[1])>33){B[0]=Math.max(-50,Math.min(50,B[0]));B[1]=Math.max(-31,Math.min(31,B[1]));G.v=[0,0]}
+    for(const p of fl)if((p!=G.last||G.free>.6)&&Math.hypot(p.x-B[0],p.z-B[1])<1.2){G.own=p;G.hold=.6+Math.random()*1.6;break}}
+  const near=[0,1].map(t=>{let n=null,d=1e9;for(const p of fl)if(p.t==t&&Math.abs(p.h[0])<45){const e=Math.hypot(p.x-B[0],p.z-B[1]);if(e<d){d=e;n=p}}return n});
+  for(const p of P){let tx,tz,top=4.6;
+    if(p.t==2){tx=B[0]-8;tz=B[1]+(B[1]>0?-10:10);top=5}
+    else if(Math.abs(p.h[0])>45){tx=p.h[0]-Math.sign(p.h[0])*Math.min(4,Math.abs(B[0]-p.h[0])<30?3:1);tz=Math.max(-6,Math.min(6,B[1]*.18));top=3}
+    else if(p==near[p.t]&&G.own!=p){tx=B[0]+G.v[0]*.35;tz=B[1]+G.v[1]*.35;top=7}
+    else{tx=p.h[0]*.72+B[0]*.45+Math.sin(p.ph*.05+p.h[1])*2;tz=p.h[1]*.85+B[1]*.3}
+    if(G.own==p){tx=p.x+(p.t==0?7:-7);tz=p.z+Math.sin(p.ph*.15)*2;top=5.5}
+    tx=Math.max(-53,Math.min(53,tx));tz=Math.max(-33,Math.min(33,tz));
+    const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz),want=d<.4?0:Math.min(top,d*.85),wx=d>0?dx/d*want:0,wz=d>0?dz/d*want:0;
+    let ax=wx-p.vx,az=wz-p.vz;const al=Math.hypot(ax,az),am=6*dt;if(al>am){ax*=am/al;az*=am/al}
+    p.vx+=ax;p.vz+=az;p.x+=p.vx*dt;p.z+=p.vz*dt;
+    const sp=Math.hypot(p.vx,p.vz),face=sp>.7?Math.atan2(p.vx,p.vz):Math.atan2(B[0]-p.x,B[1]-p.z);let da=face-(p.yaw??face);da=Math.atan2(Math.sin(da),Math.cos(da));p.yaw=(p.yaw??face)+da*Math.min(1,dt*6);
+    p.ph+=dt*(sp>.3?3.2+sp*1.5:0);p.amp=(p.amp??0)+(Math.min(1,sp/5.5)-(p.amp??0))*Math.min(1,dt*5)}
+  P.forEach((p,k)=>{plr.g.set([p.x,.1+Math.abs(Math.sin(p.ph))*.05*p.amp,p.z,p.yaw,p.ph,p.amp],k*7)});
+  const bs=Math.hypot(...G.v);ball.g[0]=B[0];ball.g[1]=.03+(G.own?0:Math.abs(Math.sin(performance.now()/180))*Math.min(.5,bs*.02));ball.g[2]=B[1];
+  for(const o of[plr,ball]){gl.bindBuffer(gl.ARRAY_BUFFER,o.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,o.ib)}}
+/* карта на сенките */
+const SZ=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)),st=gl.createTexture(),fb=gl.createFramebuffer(),hv=gl.createVertexArray();
+gl.bindTexture(gl.TEXTURE_2D,st);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,SZ,SZ);
+for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,st,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+const sun=nrm([.5,.82,.42]),SM=mul(ortho(190,50,750),look(sun.map(v=>v*400),[0,0,0],[0,1,0]));
+let crowd=false,shDirty=true,T=0,Tgo=0,auto=false,hold=0;
+const drawI=o=>{gl.bindVertexArray(o.v);gl.drawElementsInstanced(gl.TRIANGLES,o.n,gl.UNSIGNED_SHORT,0,o.c)};
+function geom(P,live){gl.uniform1f(P.u.inst,0);gl.bindVertexArray(mesh);gl.drawElements(gl.TRIANGLES,ni,gl.UNSIGNED_INT,0);gl.uniform1f(P.u.inst,1);drawI(always);if(live){drawI(plr);drawI(ball)}if(markM.c)drawI(markM);if(crowd)drawI(crowdB)}
+function shadows(){shDirty=false;gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,SZ,SZ);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.useProgram(dep.p);gl.uniformMatrix4fv(dep.u.vp,false,SM);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,2);geom(dep);gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+
+/* камера */
+const R=Math.PI/180,VIEWS=[['Цял стадион',[0,2,0],38,30,255],['Отгоре',[0,0,0],0,89.4,300],['Сектор А',[0,9,-56],14,17,95],['Сектор Б',[-76,4,0],90,8,68],['Надписът',[-72,1,0],-90,37,46,27],['Сектор В',[0,4,62],183,24,105],['Зад Сектор А',[8,0,-175],8,34,170],['Входът',[8,4,-251],180,8,36],['Сектор Г',[88,5,-32],-56,14,58],['Околността',[0,0,0],300,38,470],['Таблото',[108,16,0],-76,4,52],['Тунелът',[0,3,50],196,17,48],['От тревата',[-6,6,-40],28,2.6,58]];
+const cam={t:[0,2,0],yaw:38*R,pitch:30*R,d:255};let want=null,wide=1,raf=0,idle=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0;
+const req=()=>{if(!raf)raf=requestAnimationFrame(frame)};
+function size(){const r=Math.min(devicePixelRatio||1,2),w=Math.round(cv.clientWidth*r)||1,h=Math.round(cv.clientHeight*r)||1;if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}wide=w/h;req()}
+addEventListener('resize',size);
+const clampCam=()=>{cam.pitch=Math.max(1.5*R,Math.min(89.4*R,cam.pitch));cam.d=Math.max(8,Math.min(520,cam.d));cam.t[0]=Math.max(-160,Math.min(160,cam.t[0]));cam.t[2]=Math.max(-140,Math.min(140,cam.t[2]));cam.t[1]=Math.max(-4,Math.min(40,cam.t[1]))};
+const fit=d=>d*(wide<1.45?Math.pow(1.45/wide,d>200?.78:.35):1);
+function go(k,snap){const v=VIEWS[k];want={t:v[1],yaw:v[2]*R,pitch:v[3]*R,d:v[5]?Math.max(v[4],v[5]/Math.tan(20*R)/wide):fit(v[4])};if(v[5]&&wide<1)want.pitch=58*R;while(want.yaw-cam.yaw>Math.PI)want.yaw-=2*Math.PI;while(want.yaw-cam.yaw<-Math.PI)want.yaw+=2*Math.PI;if(snap){Object.assign(cam,want,{t:[...want.t]});want=null}mark(k);req()}
+const mark=k=>{$('views').value=String(k)};
+function frame(ts){raf=0;const dt=Math.min(.05,(ts-last)/1000||.016);last=ts;
+  if(want){const k=1-Math.exp(-dt*4.2);let e=0;for(const p of['yaw','pitch','d']){const q=want[p]-cam[p];cam[p]+=q*k;e+=Math.abs(q)/(p=='d'?50:1)}for(let j=0;j<3;j++){const q=want.t[j]-cam.t[j];cam.t[j]+=q*k;e+=Math.abs(q)/50}if(e<.002)want=null;else req()}
+  if(idle){cam.yaw+=dt*.05;req()}
+  if(!calm&&!document.hidden){play(dt);req()}
+  if(T!=Tgo){const s=dt/(calm?.01:3.4);T=Tgo>T?Math.min(Tgo,T+s):Math.max(Tgo,T-s);const n=T>.5;if(document.body.classList.contains('night')!=n)document.body.classList.toggle('night',n);req()}
+  else if(auto){hold+=dt;if(hold>7){hold=0;Tgo=T>.5?0:1}req()}
+  if(tr){tr.k=Math.min(1,tr.k+dt/(calm?.01:tr.d));req()}
+  draw();if(tr&&tr.k>=1)tr=null;}
+const ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},mix3=(a,b,k)=>a.map((v,j)=>v+(b[j]-v)*k);
+/* гледка от място */
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let seat=null,tr=null,shown=null,lastVP=null;
+function pose(){if(seat){const s=seat.p,y=s[1]+1.25,c=Math.cos(seat.pitch);return{e:[s[0],y,s[2]],t:[s[0]+Math.sin(seat.yaw)*c*30,y+Math.sin(seat.pitch)*30,s[2]+Math.cos(seat.yaw)*c*30],f:seat.f}}
+  const cp=Math.cos(cam.pitch);return{e:[cam.t[0]+Math.sin(cam.yaw)*cp*cam.d,Math.max(.8,cam.t[1]+Math.sin(cam.pitch)*cam.d),cam.t[2]+Math.cos(cam.yaw)*cp*cam.d],t:cam.t,f:40}}
+const glide=d=>{if(shown){tr={from:shown,k:0,d};req()}};
+function draw(){if(shDirty)shadows();let o=pose();if(tr){const k=ss(0,1,tr.k);o={e:mix3(tr.from.e,o.e,k),t:mix3(tr.from.t,o.t,k),f:tr.from.f+(o.f-tr.from.f)*k}}shown=o;const e=o.e,reach=seat||tr?90:cam.d;
+  const day=1-ss(.12,.78,T),warm=ss(0,.4,T),lamp=[0,1,2,3].map(j=>ss(.42+j*.09,.68+j*.09,T)),skyC=T<.45?mix3([.60,.72,.84],[.82,.50,.32],ss(0,.45,T)):mix3([.82,.50,.32],[.008,.011,.022],ss(.45,.95,T)),zen=T<.45?mix3([.16,.34,.68],[.22,.25,.45],ss(0,.45,T)):mix3([.22,.25,.45],[.002,.003,.009],ss(.45,.95,T)),gn=1.25+(1.12-1.25)*day;
+  const vp=mul(persp(o.f*R,wide,seat||tr?.35:Math.max(.5,cam.d*.02),1100),look(e,o.t,[0,1,0]));lastVP=vp;
+  const Q=skyC.map(v=>v*(1+v*.12)/(1+v*.55)*gn),G=Q[0]*.3+Q[1]*.59+Q[2]*.11,bg=Q.map(v=>Math.pow(Math.min(1,Math.pow(Math.max(0,G+(v-G)*.96),1+.1*day)),1/2.2));
+  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  {const F=nrm([o.t[0]-e[0],o.t[1]-e[1],o.t[2]-e[2]]),Rr=nrm(crs(F,[0,1,0])),Uu=crs(Rr,F),tf=Math.tan(o.f*R/2),u=sky.u;gl.useProgram(sky.p);gl.bindVertexArray(hv);gl.disable(gl.DEPTH_TEST);
+   gl.uniform3fv(u.F,F);gl.uniform3fv(u.R,Rr);gl.uniform3fv(u.U,Uu);gl.uniform2f(u.sc,tf*wide,tf);gl.uniform1f(u.off,wide<1?.06:.09);gl.uniform3fv(u.sun,sun);gl.uniform3fv(u.sky,skyC);gl.uniform3fv(u.zen,zen);gl.uniform1f(u.day,day);gl.uniform1f(u.warm,warm*(1-ss(.6,.95,T)));gl.drawArrays(gl.TRIANGLES,0,3)}
+  gl.enable(gl.DEPTH_TEST);
+  const common=P=>{const u=P.u;gl.useProgram(P.p);gl.uniformMatrix4fv(u.vp,false,vp);gl.uniformMatrix4fv(u.sm,false,SM);gl.uniform3fv(u.eye,e);gl.uniform3fv(u.sun,sun);gl.uniform3fv(u.sky,skyC);gl.uniform3fv(u.zen,zen);gl.uniform1f(u.day,day);gl.uniform1f(u.warm,warm);gl.uniform4fv(u.lamp,lamp);gl.uniform1f(u.near0,reach+60);gl.uniform1f(u.fogK,.003-.0009*day);gl.uniform3fv(u.H,heads);gl.uniform1i(u.sh,0);if(u.sitd)gl.uniform1f(u.sitd,seat?.72:0);if(u.jmp){gl.uniform1f(u.jmp,jumpOn&&!calm?1:0);gl.uniform1f(u.jt,jumpT());gl.uniform1f(u.jarm,choOn?0:1)}};common(main);geom(main,showPl);
+  {common(flg);gl.uniform1i(flg.u.ft,2);gl.uniform1f(flg.u.tm,calm?1:performance.now()/1000%3600);gl.uniform1f(flg.u.seatd,seat?9:0);gl.bindVertexArray(fv);gl.drawArrays(gl.TRIANGLES,0,fs==null||(crowd&&!choOn)?fn:fs);for(const b of choB?[...bans,...chTop]:bans){gl.uniform1i(flg.u.ft,b.unit);gl.bindVertexArray(b.v);gl.drawArrays(gl.TRIANGLES,0,b.n)}
+   if(choOn)for(const[k,u]of[['A',4],['B',5]]){if(!(k=='A'?choA:choB))continue;if(seat&&sec==(k=='A'?'А':'Б'))continue;gl.uniform1i(flg.u.ft,u);gl.bindVertexArray(chv[k].v);gl.drawArrays(gl.TRIANGLES,0,chv[k].n)}}
+  gl.useProgram(led.p);gl.bindVertexArray(bv);gl.uniformMatrix4fv(led.u.vp,false,vp);gl.uniform1i(led.u.tx,1);gl.uniform1f(led.u.gain,.82+.3*(1-day));gl.drawArrays(gl.TRIANGLES,0,6);
+  if(T>.4){gl.useProgram(halo.p);gl.uniform4fv(halo.u.lamp,lamp);gl.bindVertexArray(hv);gl.uniformMatrix4fv(halo.u.vp,false,vp);gl.uniform3fv(halo.u.H,heads);gl.uniform1f(halo.u.px,cv.height/2/Math.tan(o.f/2*R));gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.disable(gl.DEPTH_TEST);gl.drawArrays(gl.POINTS,0,4);gl.disable(gl.BLEND)}
+  gl.bindVertexArray(null)}
+const stop=()=>{idle=false;want=null;};
+function rot(dx,dy){if(seat){const k=seat.f/40*.0035;seat.yaw+=dx*k;seat.pitch=Math.max(-1.1,Math.min(.7,seat.pitch+dy*k));req();return}cam.yaw-=dx*.005;cam.pitch+=dy*.005;clampCam();req()}
+const zoom=k=>{if(seat)seat.f=Math.max(14,Math.min(85,seat.f*k));else{cam.d*=k;clampCam()}req()};
+function pan(dx,dy){if(seat)return;const k=cam.d*.73/cv.clientHeight,c=Math.cos(cam.yaw),s=Math.sin(cam.yaw);cam.t[0]+=(-dx*c-dy*s)*k;cam.t[2]+=(dx*s-dy*c)*k;clampCam();req()}
+const pt=new Map();
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);stop();mark(-1)});
+cv.addEventListener('pointermove',e=>{const o=pt.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];
+  if(pt.size==1){(e.buttons&2||e.shiftKey)?pan(dx,dy):rot(dx,dy)}
+  else if(pt.size==2){const q=[...pt].find(p=>p[0]!=e.pointerId)[1],a=Math.hypot(o[0]-q[0],o[1]-q[1]),b=Math.hypot(e.clientX-q[0],e.clientY-q[1]);zoom(Math.max(.8,Math.min(1.25,a/Math.max(b,1))));pan(dx/2,dy/2)}
+  pt.set(e.pointerId,[e.clientX,e.clientY])});
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>pt.delete(e.pointerId));
+cv.addEventListener('wheel',e=>{e.preventDefault();stop();mark(-1);zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.002))},{passive:false});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('keydown',e=>{const f={ArrowLeft:()=>rot(20,0),ArrowRight:()=>rot(-20,0),ArrowUp:()=>rot(0,14),ArrowDown:()=>rot(0,-14),'+':()=>zoom(.9),'=':()=>zoom(.9),'-':()=>zoom(1.1)}[e.key];if(f){e.preventDefault();stop();mark(-1);f();clampCam();req()}});
+/* интерфейсът: бутони над сцената, панел вдясно (на телефон отдолу) */
+const press=(i,v)=>$(i).setAttribute('aria-pressed',v);
+const VSEL=$('views');VSEL.append(new Option('Гледка: свободна','-1'));VIEWS.forEach((v,k)=>VSEL.append(new Option('Гледка: '+v[0].toLowerCase(),k)));
+VSEL.onchange=()=>{const k=+VSEL.value;if(k<0)return;idle=false;if(seat)leaveSeat(true);if(VIEWS[k][0]=='Сектор Б'&&!crowd)setCrowd(true);go(k)};
+let sec='Б';
+/* ---------- места: блокове между стълбите, примерни цени и заетост (само демо) ---------- */
+const SECN={А:'Главната трибуна',Б:'Зад вратата, срещу таблото',В:'Срещу главната трибуна',Г:'До таблото'};
+// граници на блоковете: за главната трибуна по x, за откритите трибуни по ъгъл; отляво надясно, когато гледаш към терена
+const AISLE={А:[60.5,47,31.3,15.8,5.2,-5.2,-15.8,-31.3,-47,-60.5],В:[145,127,108,90,71.6,53,36.6],Б:[212,204,189,173,158,150],Г:[-6.5,-22.6,-30.5]};
+const coord=(s,e)=>s=='А'?e[0]:-e[3];
+const BL=[],BID={};
+for(const s of['А','В','Б','Г']){const rows=M.spots[s],ed=AISLE[s];let num=0;
+  for(let k=0;k<ed.length-1;k++){const hi=ed[k],lo=ed[k+1];let mx=0;for(const r of rows)if(r){let n=0;for(const e of r){const c=coord(s,e);if(c<=hi&&c>lo)n++}mx=Math.max(mx,n)}
+    if(!mx)continue;const parts=Math.ceil(mx/30);
+    for(let j=0;j<parts;j++){const a=hi-(hi-lo)*j/parts,b=hi-(hi-lo)*(j+1)/parts,id=s+'-'+(++num),R={};let cx=0,cy=0,cz=0,n=0;
+      rows.forEach((r,ri)=>{if(!r)return;const q=r.filter(e=>{const c=coord(s,e);return c<=a&&c>b});if(q.length){R[ri+1]=q;for(const e of q){cx+=e[0];cy+=e[1];cz+=e[2];n++}}});
+      // примерни цени: по-скъпо в средата на главната трибуна и срещу нея
+      const mid=(a+b)/2,price=s=='А'?(Math.abs(mid)<16?25:Math.abs(mid)<32?20:16):s=='В'?(mid>71.6&&mid<108?14:12):s=='Б'?8:10;
+      const B={id,sec:s,price,rows:R,c:[cx/n,cy/n,cz/n],n};BL.push(B);BID[id]=B}}}
+// примерна заетост: стабилна за всяко място, на групи като при истинска продажба
+const hs=str=>{let h=2166136261;for(let k=0;k<str.length;k++){h^=str.charCodeAt(k);h=Math.imul(h,16777619)}h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);h^=h>>>16;return(h>>>0)/4294967296};
+const FILL={А:.5,В:.35,Б:.72,Г:.3};
+const taken0=(B,r,i)=>{const p=FILL[B.sec]*(B.price>=20?1.15:1);return hs(B.id+'|'+r+'|'+(i>>2))<p*.85||hs(B.id+'|'+r+'|'+i)<p*.18};
+let OV=new Set();// места, взети от други посетители на „Трибуна“ (общата база)
+const taken=(B,r,i)=>taken0(B,r,i)||OV.has(B.id+'|'+r+'|'+(i+1));
+let mine=new Set();try{mine=new Set(JSON.parse(localStorage.getItem('gerena-mine')||'[]'))}catch(e){}
+const saveMine=()=>{try{localStorage.setItem('gerena-mine',JSON.stringify([...mine]))}catch(e){}};
+const key=(B,r,i)=>B.id+'|'+r+'|'+(i+1);
+const free=(B,r,i)=>!taken(B,r,i)&&!mine.has(key(B,r,i));
+let picks=[],cur=null;// picks: {B,r,i}
+const freeCount=B=>{let f=0;for(const r in B.rows)B.rows[r].forEach((e,i)=>{if(free(B,+r,i))f++});return f};
+const eur=v=>'€'+v;
+// списъкът с блоковете и легендата с цените
+{const S=$('secsel');for(const s of['А','Б','В','Г']){const g=document.createElement('optgroup');g.label='Сектор '+s+' · '+SECN[s];for(const B of BL.filter(b=>b.sec==s))g.append(new Option('Сектор '+B.id+' · '+eur(B.price)+' · '+freeCount(B)+' свободни',B.id));S.append(g)}
+ const TC={8:'#5a8fd6',10:'#a9a59d',12:'#f2c81e',14:'#e0a020',16:'#7aa0e8',20:'#3d6be0',25:'#16338a'};
+ const lg=$('legend');for(const[s,lab]of[['А','Главна трибуна'],['В','Срещу главната'],['Г','До таблото'],['Б','Сектор Б']]){const ps=[...new Set(BL.filter(b=>b.sec==s).map(b=>b.price))].sort((a,b)=>a-b);lg.insertAdjacentHTML('beforeend',`<span class="chip"><i style="background:${TC[ps[ps.length-1]]}"></i>${lab} ${ps.length>1?eur(ps[0])+'–'+eur(ps[ps.length-1]):eur(ps[0])}</span>`)}
+ const all=BL.map(b=>b.price);$('max').min=Math.min(...all);$('max').max=Math.max(...all);$('max').value=$('max').max;
+ for(let k=1;k<=8;k++)$('aq').append(new Option(k,k));$('aq').value=2}
+$('max').oninput=()=>{$('maxo').textContent=+$('max').value>=+$('max').max?'Без лимит':'до '+eur($('max').value)};$('max').oninput();
+// картата на блока: ТЕРЕН отгоре, ред 1 най-близо до него, място 1 отляво
+function showBlock(id,fly){const B=BID[id];if(!B){cur=null;$('sel').innerHTML='<p class="muted" style="margin-top:12px">Натисни сектор в 3D изгледа или избери от списъка, за да видиш редовете и местата.</p>';return}
+  cur=B;sec=B.sec;$('secsel').value=id;const rs=Object.keys(B.rows).map(Number).sort((a,b)=>a-b),fc=freeCount(B),wmax=Math.max(...rs.map(r=>B.rows[r].length));
+  let h=`<h2>Сектор ${B.id}</h2><p class="muted small">${SECN[B.sec]} · ${eur(B.price)} · ${rs.length} реда · ${fc} свободни от ${B.n} места</p>
+  <div class="mlg"><span><i class="seat"></i>Свободно</span><span><i class="seat pick"></i>Твой избор</span><span><i class="seat taken"></i>Заето</span><span><i class="seat mine"></i>Резервирано от теб</span></div>
+  <div class="map" style="--fs:${wmax>22?0:9}px;--sw:calc(100% / ${wmax} - 2px)"><div class="pit">ТЕРЕН</div>`;
+  for(const r of rs){h+=`<div class="srow"><b>${r}</b><span class="ss">`;B.rows[r].forEach((e,i)=>{const k=key(B,r,i),m=mine.has(k),t=!m&&taken(B,r,i),p=picks.some(q=>q.B==B&&q.r==r&&q.i==i);
+      h+=`<button type="button" class="seat${t?' taken':''}${m?' mine':''}${p?' pick':''}" data-r="${r}" data-i="${i}"${t||m?' disabled':''} aria-label="Ред ${r}, място ${i+1}${t?', заето':m?', резервирано от теб':', '+eur(B.price)}"${p?' aria-pressed="true"':''}>${i+1}</button>`});h+='</span></div>'}
+  h+=`</div><p class="small muted">Ред 1 е най-близо до терена. Място 1 е отляво, когато гледаш към терена.</p><div class="acts"><button class="ghost" id="vmid" type="button">Гледка от средата на сектора</button></div>`;
+  $('sel').innerHTML=h;
+  $('vmid').onclick=()=>{const r=rs[rs.length>>1],q=B.rows[r];seatView(q[q.length>>1],B.id+', ред '+r)};
+  if(fly)flyTo(B)}
+$('sel').addEventListener('click',e=>{const b=e.target.closest('.seat[data-r]');if(!b||b.disabled||!cur)return;const r=+b.dataset.r,i=+b.dataset.i,k=picks.findIndex(q=>q.B==cur&&q.r==r&&q.i==i);
+  if(k>=0)picks.splice(k,1);else{if(picks.length>=8){$('omsg')&&($('omsg').textContent='Можеш да избереш до 8 места.');return}picks.push({B:cur,r,i})}
+  const y=$('panel').scrollTop;showBlock(cur.id);order();$('panel').scrollTop=y});
+$('secsel').onchange=()=>showBlock($('secsel').value,true);
+// камерата отива пред избрания блок, откъм терена
+function flyTo(B){if(seat)leaveSeat(true);stop();const[x,y,z]=B.c,h=Math.hypot(x,z)||1;want={t:[x,y,z],yaw:Math.atan2(-x/h,-z/h),pitch:22*R,d:fit(48)};while(want.yaw-cam.yaw>Math.PI)want.yaw-=2*Math.PI;while(want.yaw-cam.yaw<-Math.PI)want.yaw+=2*Math.PI;mark(-1);req()}
+// поръчката
+function order(){const el=$('order');marks();
+  if(!picks.length){el.innerHTML='<h2>Твоята поръчка</h2><p class="muted">Още няма билети.</p><p class="small muted msg" id="omsg" role="status"></p>';return}
+  let s=0,h='<h2>Твоята поръчка</h2>';picks.forEach((q,k)=>{s+=q.B.price;h+=`<div class="line"><span>Сектор ${q.B.id} · ред ${q.r} · място ${q.i+1}</span><b>${eur(q.B.price)}</b><button type="button" data-k="${k}">Махни</button></div>`});
+  h+=`<div class="tot">Общо ${eur(s)}</div><div class="acts"><button id="vmy" type="button" class="ghost">Гледка от моето място</button><button id="cf" type="button">Потвърди резервацията (демо)</button><button id="clr" type="button" class="ghost">Изчисти</button></div><p class="small muted msg" id="omsg" role="status"></p>`;
+  el.innerHTML=h;
+  el.querySelectorAll('.line button').forEach(b=>b.onclick=()=>{picks.splice(+b.dataset.k,1);order();if(cur)showBlock(cur.id)});
+  $('vmy').onclick=()=>{const q=picks[0];seatView(q.B.rows[q.r][q.i],q.B.id+', ред '+q.r+', място '+(q.i+1))};
+  $('clr').onclick=()=>{picks=[];order();if(cur)showBlock(cur.id)};
+  $('cf').onclick=()=>{if(BR.state!=='off')return confirmShared();for(const q of picks)mine.add(key(q.B,q.r,q.i));saveMine();const n=picks.length;picks=[];order();if(cur)showBlock(cur.id);$('omsg').textContent='Резервирано (демо): '+n+(n==1?' място':' места')+'. Няма истински билети и плащане.'}}
+order();showBlock(null);
+// „Избери места вместо мен“: най-добрата гледка в рамките на цената, по желание едно до друго
+function quality(B,r,e){const x=Math.abs(e[0]),z=Math.abs(e[2]),rs=Object.keys(B.rows).map(Number),rf=(r-Math.min(...rs))/Math.max(1,Math.max(...rs)-Math.min(...rs));
+  return -(B.sec=='Б'||B.sec=='Г'?1.1:x/60)-.7*Math.abs(rf-.45)-.004*Math.hypot(x*.5,z)+(B.sec=='А'?.15:0)-.004*B.price}
+$('auto').onclick=()=>{const n=+$('aq').value,tog=$('atog').checked,mx=+$('max').value;let best=null;
+  for(const B of BL){if(B.price>mx)continue;for(const r in B.rows){const q=B.rows[r],R=+r;
+    if(tog){for(let i=0;i+n<=q.length;i++){let ok=true;for(let j=0;j<n;j++)if(!free(B,R,i+j)){ok=false;i+=j;break}if(!ok)continue;const s=quality(B,R,q[i+(n>>1)]);if(!best||s>best.s)best={s,B,r:R,is:Array.from({length:n},(_,j)=>i+j)}}}
+    else q.forEach((e,i)=>{if(!free(B,R,i))return;const s=quality(B,R,e);if(!best||s>best.s)best={s,B,r:R,is:[i]}})}}
+  if(!best){$('amsg').textContent='Няма свободни места по тези условия. Вдигни лимита или поискай по-малко билети.';return}
+  if(!tog&&n>1){// без „едно до друго“: най-добрите n места около намереното
+    const B=best.B,cand=[];for(const r in B.rows)B.rows[r].forEach((e,i)=>{if(free(B,+r,i))cand.push({r:+r,i,s:quality(B,+r,e)})});cand.sort((a,b)=>b.s-a.s);picks=cand.slice(0,n).map(c=>({B,r:c.r,i:c.i}))}
+  else picks=best.is.map(i=>({B:best.B,r:best.r,i}));
+  const B=picks[0].B;$('amsg').textContent=`Избрахме ${picks.length==1?'място':picks.length+' места'} в Сектор ${B.id}, ред ${picks[0].r}${picks.length>1&&tog?', места '+(picks[0].i+1)+'–'+(picks[picks.length-1].i+1):''}. ${eur(B.price)} за билет.`;
+  showBlock(B.id,true);order()};
+// гледка от място
+function seatView(p,label){if(shown)glide(1.6);stop();const x=p[0],z=p[2],y=p[1]+1.25,h=Math.hypot(x,z);seat={f:wide<1?62:50,p};seat.yaw=Math.atan2(-x*.8,-z*.8);seat.pitch=-Math.atan2(y*.8,h);
+  $('back').hidden=false;VSEL.value='-1';$('hint').textContent='Влачи, за да се огледаш. Намираш се в Сектор '+label+'.';req()}
+function leaveSeat(keep){glide(1.6);seat=null;$('back').hidden=true;$('hint').textContent=HINT;if(!keep)go(0,true);req()}
+const HINT='Влачи за въртене, скрол или щипване за мащаб, натисни сектор, за да видиш местата.';$('hint').textContent=HINT;
+$('back').onclick=()=>leaveSeat();
+// маркери над избраните места в 3D
+function marks(){const L=picks.length?picks:[];markM.c=L.length;L.forEach((q,k)=>{const e=q.B.rows[q.r][q.i];markM.g.set([e[0],e[1]+.05,e[2],0,-1,0],k*7)});gl.bindBuffer(gl.ARRAY_BUFFER,markM.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,markM.ib);req()}
+// натискане и посочване на сектор в 3D: най-близкият център на блок на екрана
+function proj(p){const v=lastVP;if(!v)return null;const x=v[0]*p[0]+v[4]*p[1]+v[8]*p[2]+v[12],y=v[1]*p[0]+v[5]*p[1]+v[9]*p[2]+v[13],w=v[3]*p[0]+v[7]*p[1]+v[11]*p[2]+v[15];if(w<=.5)return null;return[(x/w*.5+.5)*cv.clientWidth,(.5-y/w*.5)*cv.clientHeight]}
+function hit(cx,cy){const r=cv.getBoundingClientRect(),mx=cx-r.left,my=cy-r.top;let best=null,bd=1e9;for(const B of BL){const p=proj(B.c);if(!p)continue;const d=Math.hypot(p[0]-mx,p[1]-my);if(d<bd){bd=d;best=B}}
+  const lim=Math.max(40,Math.min(110,9000/(cam.d||100)));return bd<lim?best:null}
+let downAt=null;cv.addEventListener('pointerdown',e=>{downAt=[e.clientX,e.clientY];$('tip').hidden=true});
+cv.addEventListener('pointerup',e=>{if(!downAt||seat)return;const m=Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1]);downAt=null;if(m>6)return;const B=hit(e.clientX,e.clientY);if(B){showBlock(B.id,true);if($('app').classList.contains('pc'))$('ptog').click();$('sel').scrollIntoView({block:'nearest',behavior:'smooth'})}});
+cv.addEventListener('pointermove',e=>{const t=$('tip');if(e.pointerType!='mouse'||e.buttons||seat){t.hidden=true;return}const B=hit(e.clientX,e.clientY);if(!B){t.hidden=true;cv.style.cursor='';return}
+  const r=cv.getBoundingClientRect();t.textContent='Сектор '+B.id+' · '+eur(B.price)+' · '+freeCount(B)+' свободни';t.style.left=(e.clientX-r.left+14)+'px';t.style.top=(e.clientY-r.top+14)+'px';t.hidden=false;cv.style.cursor='pointer'});
+cv.addEventListener('pointerleave',()=>{$('tip').hidden=true});
+// светлина: бутонът сменя деня и нощта, отметката ги сменя сами
+function mode(n,a){auto=!!a;hold=a?7:0;if(!a)Tgo=n?1:0;$('autol').checked=!!a;dnLabel(n);req()}
+const dnLabel=n=>{$('dn').innerHTML=(n?'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="2.8"/><path d="M7 .8v1.6M7 11.6v1.6M.8 7h1.6M11.6 7h1.6M2.6 2.6l1.1 1.1M10.3 10.3l1.1 1.1M2.6 11.4l1.1-1.1M10.3 3.7l1.1-1.1"/></svg>Ден':'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M11.8 8.6A5.2 5.2 0 0 1 5.4 2.2a5.2 5.2 0 1 0 6.4 6.4Z"/></svg>Нощ')};
+$('dn').onclick=()=>mode(!(Tgo>.5));$('autol').onchange=e=>e.target.checked?mode(0,true):mode(T>.5);dnLabel(false);
+// публика, играчи, хореография
+let showPl=true;
+function setCrowd(v){crowd=v;shDirty=true;$('crowd').checked=v;req()}
+$('crowd').onchange=e=>setCrowd(e.target.checked);$('plr').onchange=e=>{showPl=e.target.checked;req()};
+$('choreo').onchange=()=>{const v=+$('choreo').value;choA=!!(v&1);choB=!!(v&2);choOn=choA||choB;if(choOn&&!crowd)setCrowd(true);req()};
+if(document.fullscreenEnabled){$('fs').hidden=false;$('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}
+$('ptog').onclick=()=>{const c=$('app').classList.toggle('pc');$('ptog').setAttribute('aria-expanded',!c);$('ptog').setAttribute('aria-label',c?'Покажи панела':'Скрий панела')};
+new ResizeObserver(()=>size()).observe(cv);
+/* агитката: песните се пускат като обикновено аудио (така свирят и на телефон, и на тих режим),
+   а ритъмът за скачането се изчислява предварително от самия запис */
+let songOn=false,jumpOn=false,tracks=[],ti=0,jph=0,jlast=0;
+tracks=AGITKA.map((d,k)=>{const s=atob(d.split(',')[1]),u=new Uint8Array(s.length);for(let j=0;j<s.length;j++)u[j]=s.charCodeAt(j);return{url:URL.createObjectURL(new Blob([u],{type:'audio/mpeg'})),name:'Агитката на Левски, песен '+(k+1),data:u.buffer}});
+const AE=new Audio();AE.preload='auto';AE.setAttribute('playsinline','');AE.volume=.8;AE.onended=()=>{ti=(ti+1)%tracks.length;playT()};
+const list=()=>{const S=$('songsel');S.textContent='';tracks.forEach((t,k)=>S.append(new Option(t.name,k)));S.value=ti};list();
+if(!tracks.length)$('now').textContent='Качи песни от устройството си — остават само в този браузър.';
+// темпо и начало на ударите: енергия на баса, после автокорелация
+async function analyse(t){if(t.bt||t.busy||!t.data)return;t.busy=true;try{
+  const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oc=new OC(1,44100,44100),ab=await new Promise((r,j)=>oc.decodeAudioData(t.data.slice(0),r,j));
+  const d=ab.getChannelData(0),sr=ab.sampleRate,hop=Math.round(sr*.01),a=Math.exp(-2*Math.PI*150/sr),env=[];let lp=0,s=0,n=0;
+  for(let i=0;i<d.length;i++){lp=lp*a+d[i]*(1-a);s+=lp*lp;if(++n==hop){env.push(Math.sqrt(s/hop));s=n=0}}
+  const fl=env.map((v,i)=>Math.max(0,v-(env[i-1]||0)));let L0=50,bv=-1;
+  for(let L=36;L<=80;L++){let c=0;for(let i=L;i<fl.length;i++)c+=fl[i]*fl[i-L];c*=Math.exp(-.5*Math.pow((L-50)/30,2));if(c>bv){bv=c;L0=L}}
+  let o0=0,bs=-1;for(let o=0;o<L0;o++){let c=0;for(let i=o;i<fl.length;i+=L0)c+=fl[i]+.5*((fl[i-1]||0)+(fl[i+1]||0));if(c>bs){bs=c;o0=o}}
+  t.bt={per:L0*hop/sr,off:o0*hop/sr}}catch(e){t.bt={per:.5,off:0}}t.busy=false}
+function ui(){press('song',songOn);press('hsong',songOn);$('song').textContent=songOn?'Пауза':'Пусни'}
+function playT(){if(!tracks.length)return;const t=tracks[ti];AE.src=t.url;$('songsel').value=ti;start();$('now').textContent='♪ '+t.name;analyse(t)}
+function start(){const p=AE.play();if(p)p.catch(()=>{songOn=false;ui();$('now').textContent='Звукът не тръгна. Натисни „Пусни“ пак.'})}
+function songs(on){songOn=on;
+  if(on){if(!tracks.length){songOn=false;ui();$('songf').click();return}
+    if(AE.src)start();else playT();if(!crowd)setCrowd(true);if(!jumpOn)setJump(true)}
+  else AE.pause();ui();req()}
+$('songf').onchange=async e=>{const f=[...e.target.files].filter(x=>x.type.startsWith('audio')||/\.(mp3|m4a|ogg|wav|aac|opus|webm)$/i.test(x.name));if(!f.length)return;
+  const add=f.map(x=>({url:URL.createObjectURL(x),name:x.name.replace(/\.[^.]+$/,''),file:x}));tracks.push(...add);ti=tracks.length-add.length;list();AE.removeAttribute('src');songs(true);
+  for(const t of add){t.data=await t.file.arrayBuffer();if(t==tracks[ti])analyse(t)}};
+$('song').onclick=$('hsong').onclick=()=>songs(!songOn);$('pick').onclick=()=>$('songf').click();
+$('next').onclick=()=>{if(!tracks.length){$('songf').click();return}ti=(ti+1)%tracks.length;$('songsel').value=ti;if(songOn)playT();else{AE.removeAttribute('src');songs(true)}};
+$('songsel').onchange=()=>{ti=+$('songsel').value;if(songOn)playT();else AE.removeAttribute('src')};
+$('songvol').oninput=e=>{AE.volume=+e.target.value};
+function setJump(v){jumpOn=v;$('jump').checked=v;if(v&&!crowd)setCrowd(true);req()}
+$('jump').onchange=e=>setJump(e.target.checked);
+// фаза на скока: кацането е върху удара на песента; без песен скачат по 2 пъти в секунда
+function jumpT(){const n=performance.now()/1000,dt=Math.min(.1,n-(jlast||n));jlast=n;const b=tracks[ti]?.bt;
+  if(songOn&&b&&!AE.paused){const want=(AE.currentTime-b.off)/b.per+.72;let f=want-jph;f-=Math.round(f);jph+=dt/b.per+f*Math.min(1,dt*6)}else jph+=dt*2;return jph}
+/* ---------- общи места: когато моделът е в сайта „Трибуна“, страницата около него пази местата в общата база ----------
+   Говорим с нея с postMessage (trib3d-hello / trib3d-state / trib3d-req). Отворен сам, моделът остава с демо данни в този браузър. */
+const EVID='levski-demo-1';
+const BR={state:'off',docs:[],pend:new Map(),n:0,waiters:[],acked:false,busy:false,sig:'',
+  po:(()=>{try{return parent.location.origin}catch(e){return '*'}})(),
+  init(){if(parent===window)return;this.state='wait';addEventListener('message',e=>{if(e.source!==parent)return;const m=e.data;if(m&&typeof m==='object'&&typeof m.type==='string')this.on(m)});
+    this.post({type:'trib3d-hello',ev:EVID});this.t0=setTimeout(()=>{if(this.state==='wait'&&!this.acked)this.set('off')},3000);shst()},
+  post(m){try{parent.postMessage(m,this.po)}catch(e){}},
+  on(m){if(m.type==='trib3d-ack'){this.acked=true;return}
+    if(m.type==='trib3d-local'){this.set('off');return}
+    if(m.type==='trib3d-state'){if(m.ev!==EVID)return;const K=/^[^|<>&"'\s]{1,16}\|\d{1,3}\|\d{1,3}$/;
+      this.docs=(Array.isArray(m.docs)?m.docs:[]).filter(d=>d&&typeof d.k==='string'&&K.test(d.k)&&(d.st==='sold'||d.st==='held')).slice(0,25000).map(d=>({k:d.k,st:d.st,exp:+d.exp||0,mine:d.mine===true}));
+      this.set('on');return}
+    if(m.type==='trib3d-reply'){const p=this.pend.get(m.id);if(!p)return;this.pend.delete(m.id);clearTimeout(p.to);p.res(m.r&&typeof m.r==='object'?m.r:{ok:false,err:'bad'})}},
+  set(s){const was=this.state;this.state=s;clearTimeout(this.t0);this.waiters.splice(0).forEach(f=>f(s));if(s==='on'||was==='on')sync();shst()},
+  mode(){return this.state!=='wait'?Promise.resolve(this.state):new Promise(r=>{this.waiters.push(r);setTimeout(()=>r(this.state),12000)})},
+  call(op,a){return new Promise(res=>{const id=++this.n,to=setTimeout(()=>{this.pend.delete(id);res({ok:false,err:'timeout'})},15000);this.pend.set(id,{res,to});this.post(Object.assign({type:'trib3d-req',id,op,ev:EVID},a))})}};
+function shst(){const n=$('shst');n.hidden=BR.state==='off';n.textContent=BR.state==='on'?'Общи места: каквото купиш тук, става заето за всички посетители на „Трибуна“. Нужен е профил в „Трибуна“.':BR.state==='wait'?'Свързвам се с общата база…':''}
+const seatTxt=k=>{const a=k.split('|');return a[0]+', ред '+a[1]+', място '+a[2]};
+function relabel(){for(const o of $('secsel').options){const B=BID[o.value];if(B)o.text='Сектор '+B.id+' · '+eur(B.price)+' · '+freeCount(B)+' свободни'}}
+function redraw(){const y=$('panel').scrollTop;relabel();if(cur)showBlock(cur.id);order();$('panel').scrollTop=y;const o=$('omsg');if(BR.note&&o&&!o.textContent&&Date.now()-BR.note.at<10000)o.textContent=BR.note.t}
+// всяко ново състояние от базата: чуждите покупки и живи задържания са заети, нашите покупки са „резервирано от теб“
+function sync(){if(BR.state!=='on'){return}const now=Date.now(),ov=new Set(),mn=new Set();
+  for(const d of BR.docs){if(d.st==='sold'){if(d.mine)mn.add(d.k);else ov.add(d.k)}else if(d.exp>now&&!(d.mine&&BR.busy))ov.add(d.k)}
+  const sig=[...ov].sort().join(',')+'#'+[...mn].sort().join(',');OV=ov;mine=mn;if(sig===BR.sig)return;BR.sig=sig;
+  const lost=BR.busy?[]:picks.filter(q=>!free(q.B,q.r,q.i));if(lost.length)picks=picks.filter(q=>!lost.includes(q));
+  if(lost.length)BR.note={t:'Току-що ги взе друг: '+lost.map(q=>seatTxt(key(q.B,q.r,q.i))).join('; ')+'. Избери други.',at:Date.now()};redraw()}
+setInterval(()=>{if(BR.state==='on'&&BR.docs.some(d=>d.st==='held'))sync()},15000);
+async function confirmShared(){if(!picks.length)return;const md=await BR.mode();
+  if(md!=='on'){BR.state='off';shst();return $('cf').onclick()}
+  BR.note=null;const keys=picks.map(q=>key(q.B,q.r,q.i)),n=keys.length;$('cf').disabled=true;$('omsg').textContent='Записвам местата…';BR.busy=true;let r;
+  try{r=await BR.call('hold',{keys,ms:120000});if(r.ok&&typeof r.id==='string')r=await BR.call('confirm',{hid:r.id,keys})}finally{BR.busy=false}
+  if(r.ok){keys.forEach(k=>mine.add(k));picks=[];BR.sig='';redraw();$('omsg').textContent='Готово: '+(n==1?'мястото е твое':n+' места са твои')+' и вече са заети за всички. Виж ги в „Моят профил“ на „Трибуна“. Демо, без плащане.';return}
+  if(Array.isArray(r.conflicts)&&r.conflicts.length){const bad=new Set(r.conflicts.map(String));bad.forEach(k=>OV.add(k));picks=picks.filter(q=>!bad.has(key(q.B,q.r,q.i)));BR.sig='';redraw();$('omsg').textContent='Току-що ги взе друг: '+[...bad].map(seatTxt).join('; ')+'. Избери други.';return}
+  redraw();$('omsg').textContent=r.err==='login'?'Влез в профила си в „Трибуна“, за да купиш места. Изборът ти е запазен.':r.err==='denied'?'Нямаш права да записваш в общата база на този сайт.':'Не можах да запиша местата. Опитай пак.'}
+BR.init();
+size();go(0,true);msg.remove();
+window.__t={cam,go,stop,draw,time:v=>{T=Tgo=v;document.body.classList.toggle('night',v>.5)},fans:v=>setCrowd(v),cho:v=>{choOn=choA=choB=v},G,seat:(id,r,i)=>{const B=BID[id];seatView(B.rows[r][i],id);tr=null},leave:()=>{seat=null;tr=null;$('back').hidden=true},M,BL};
+__t.beat=()=>({...tracks[ti]?.bt,playing:!AE.paused,t:AE.currentTime});
+},30);
+</script>
+</body>
+</html>
